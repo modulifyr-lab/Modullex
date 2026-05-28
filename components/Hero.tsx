@@ -1,4 +1,10 @@
+import { PRODUCTS } from '@/lib/data'
+
 export default function Hero() {
+  const inDev  = PRODUCTS.filter((p) => p.status === 'in-development').length
+  const live   = PRODUCTS.filter((p) => p.status === 'live').length
+  const target = new Date().getFullYear()
+
   return (
     <section className="hero">
       <div className="hero-grid" />
@@ -28,15 +34,19 @@ export default function Hero() {
 
       <div className="hero-stats">
         <div className="stat-item">
-          <div className="stat-num" style={{ color: 'var(--amber)' }}>3</div>
+          <div className="stat-num" style={{ color: 'var(--amber)' }}>
+            {inDev}
+          </div>
           <div className="stat-lbl">In Development</div>
         </div>
         <div className="stat-item">
-          <div className="stat-num">0</div>
+          <div className="stat-num">{live}</div>
           <div className="stat-lbl">Live Products</div>
         </div>
         <div className="stat-item">
-          <div className="stat-num" style={{ color: 'var(--cyan)' }}>2026</div>
+          <div className="stat-num" style={{ color: 'var(--cyan)' }}>
+            {target}
+          </div>
           <div className="stat-lbl">First Release Target</div>
         </div>
       </div>

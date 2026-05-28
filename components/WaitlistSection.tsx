@@ -1,54 +1,105 @@
 'use client'
 
-import { useState, useRef } from 'react'
-import type { ApiResponse } from '@/lib/types'
+import { useState, useEffect, useRef } from 'react'
+import type { ApiResponse, WaitlistPayload } from '@/lib/types'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 
 export default function WaitlistSection() {
-  const [status, setStatus] = useState<Status>('idle')
-  const [errorMsg, setErrorMsg] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [status,        setStatus]       = useState<Status>('idle')
+  const [email,         setEmail]        = useState('')
+  const [inputError,    setInputError]   = useState(false)
+  const [errorMsg,      setErrorMsg]     = useState('')
+  const [fromProduct,   setFromProduct]  = useState<string | null>(null)
+  const [highlighted,   setHighlighted]  = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
+
+  // Listen for scroll-from-notify-me events dispatched by ProductGrid
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+
+    function handler(e: Event) {
+      const detail = (e as CustomEvent<{ productCode: string }>).detail
+      setFromProduct(detail?.productCode ?? null)
+      setHighlighted(true)
+      setTimeout(() => setHighlighted(false), 1800)
+    }
+
+    el.addEventListener('waitlist:focus', handler)
+    return () => el.removeEventListener('waitlist:focus', handler)
+  }, [])
+
+  function validate(value: string): boolean {
+    // More thorough than a simple includes('@') check
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
+  }
 
   async function handleSubmit() {
-    const email = inputRef.current?.value?.trim() ?? ''
+    const trimmed = email.trim().toLowerCase()
 
-    if (!email || !email.includes('@') || !email.includes('.')) {
+    if (!trimmed || !validate(trimmed)) {
+      setInputError(true)
       setErrorMsg('Enter a valid email address.')
-      inputRef.current?.classList.add('error')
       return
     }
 
-    inputRef.current?.classList.remove('error')
+    setInputError(false)
     setErrorMsg('')
     setStatus('loading')
+
+    const payload: WaitlistPayload = { email: trimmed }
+    if (fromProduct) payload.productCode = fromProduct
 
     try {
       const res = await fetch('/api/waitlist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(payload),
       })
       const data: ApiResponse = await res.json()
 
+      if (res.status === 429) {
+        setErrorMsg('Too many attempts. Try again in a minute.')
+        setStatus('error')
+        return
+      }
+
       if (data.success) {
+        setEmail('')          // clear the input
+        setFromProduct(null)
         setStatus('success')
       } else {
         setErrorMsg(data.message || 'Something went wrong. Try again.')
         setStatus('error')
       }
     } catch {
-      setErrorMsg('Network error. Try again.')
+      setErrorMsg('Network error. Check your connection and try again.')
       setStatus('error')
     }
   }
 
-  function handleKey(e: React.KeyboardEvent) {
-    if (e.key === 'Enter') handleSubmit()
+  function handleKey(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      handleSubmit()
+    }
+  }
+
+  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+    setEmail(e.target.value)
+    if (inputError) {
+      setInputError(false)
+      setErrorMsg('')
+    }
   }
 
   return (
-    <section className="waitlist-section">
+    <section
+      ref={sectionRef}
+      className={`waitlist-section${highlighted ? ' waitlist-section--flash' : ''}`}
+      id="waitlist"
+    >
       <div className="wl-left">
         <div className="section-tag">03 — Waitlist</div>
         <h2 className="wl-headline">
@@ -72,22 +123,36 @@ export default function WaitlistSection() {
           </div>
         ) : (
           <div className="wl-form">
+            {fromProduct && (
+              <p className="wl-product-context">
+                // Interested in {fromProduct}
+              </p>
+            )}
             <input
-              ref={inputRef}
-              className="wl-input"
+              className={`wl-input${inputError ? ' error' : ''}`}
               type="email"
               placeholder="your@email.com"
+              value={email}
+              onChange={handleChange}
               onKeyDown={handleKey}
               disabled={status === 'loading'}
+              autoComplete="email"
+              aria-label="Email address"
+              aria-invalid={inputError}
             />
             <button
               className="wl-btn"
               onClick={handleSubmit}
               disabled={status === 'loading'}
+              type="button"
             >
               {status === 'loading' ? 'Submitting...' : 'Join the Waitlist'}
             </button>
-            {errorMsg && <p className="wl-error-msg">{errorMsg}</p>}
+            {errorMsg && (
+              <p className="wl-error-msg" role="alert">
+                {errorMsg}
+              </p>
+            )}
             <p className="wl-note">
               // One email on launch. No account required. No marketing.
             </p>

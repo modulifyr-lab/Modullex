@@ -26,9 +26,9 @@
   --white:      #F5F5F5;
 
   /* Typography — CSS vars injected by next/font via layout.tsx */
-  --font-display: var(--font-syne), 'Syne', sans-serif;
-  --font-body:    var(--font-dm-sans), 'DM Sans', sans-serif;
-  --font-mono:    var(--font-mono), 'JetBrains Mono', monospace;
+  --font-display: var(--font-syne),       'Syne',           sans-serif;
+  --font-body:    var(--font-dm-sans),    'DM Sans',        sans-serif;
+  --font-mono:    var(--font-mono),       'JetBrains Mono', monospace;
 }
 
 html {
@@ -307,12 +307,27 @@ body::after {
   background: rgba(47, 184, 200, 0.06);
 }
 
+/* ── Card grid: border-collapse trick so 1-column mobile looks right ── */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  background: var(--border);
+  /* columns set inline via JS */
   border: 1px solid var(--border);
+}
+
+.card-grid > .pcard {
+  /* Simulate gap with borders instead of background+gap trick */
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.card-grid > .pcard:last-child,
+.card-grid > .pcard:nth-child(3n) {
+  border-right: none;
+}
+
+/* For single-column layout (mobile or filtered) */
+.card-grid[style*="repeat(1,"] > .pcard {
+  border-right: none;
 }
 
 .pcard {
@@ -320,7 +335,6 @@ body::after {
   padding: 36px;
   position: relative;
   overflow: hidden;
-  cursor: pointer;
   transition: background 0.2s;
 }
 
@@ -368,6 +382,10 @@ body::after {
   text-transform: uppercase;
 }
 
+.card-status--live {
+  color: #4ade80;
+}
+
 .pulse-dot {
   width: 5px; height: 5px;
   border-radius: 50%;
@@ -400,18 +418,20 @@ body::after {
   margin-bottom: 8px;
 }
 
+/* FIX: was var(--mid) = #8A8A8A, looked like placeholder text */
 .card-name-text {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 20px;
   letter-spacing: -0.01em;
-  color: var(--mid);
+  color: var(--white);
   margin-bottom: 10px;
 }
 
+/* FIX: was #4a4a4a on #0D0D0D — fails WCAG AA contrast */
 .card-desc-text {
   font-size: 13px;
-  color: #4a4a4a;
+  color: #6a6a6a;
   line-height: 1.65;
   margin-bottom: 28px;
 }
@@ -442,12 +462,30 @@ body::after {
   text-transform: uppercase;
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: #2a2a2a;
-  transition: color 0.15s;
+  text-decoration-color: #3a3a3a;
+  transition: color 0.15s, text-decoration-color 0.15s;
+  padding: 0;
 }
 
 .notify-btn:hover {
-  color: var(--white);
+  color: var(--cyan);
+  text-decoration-color: var(--cyan);
+}
+
+.notify-btn--buy {
+  color: var(--cyan);
+  text-decoration-color: rgba(47, 184, 200, 0.4);
+}
+
+/* Empty state when filter returns nothing */
+.empty-state {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--mid);
+  letter-spacing: 0.1em;
+  padding: 48px;
+  border: 1px solid var(--border);
+  text-align: center;
 }
 
 /* ── MODELS ── */
@@ -458,8 +496,6 @@ body::after {
 .model-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  background: var(--border);
   border: 1px solid var(--border);
   margin-top: 48px;
 }
@@ -467,6 +503,11 @@ body::after {
 .mcard {
   background: var(--near-black);
   padding: 36px;
+  border-right: 1px solid var(--border);
+}
+
+.mcard:last-child {
+  border-right: none;
 }
 
 .mcard-bar {
@@ -495,6 +536,21 @@ body::after {
   display: flex;
   align-items: center;
   gap: 96px;
+  transition: outline-color 0.3s;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+/* Flash highlight when scrolled to via "Notify me" */
+@keyframes waitlist-flash {
+  0%   { outline-color: transparent; }
+  25%  { outline-color: rgba(47, 184, 200, 0.5); }
+  75%  { outline-color: rgba(47, 184, 200, 0.3); }
+  100% { outline-color: transparent; }
+}
+
+.waitlist-section--flash {
+  animation: waitlist-flash 1.8s ease-out forwards;
 }
 
 .wl-left { flex: 1; }
@@ -528,6 +584,17 @@ body::after {
   gap: 10px;
 }
 
+/* Shows which product triggered this signup */
+.wl-product-context {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--cyan);
+  letter-spacing: 0.08em;
+  padding: 8px 12px;
+  border: 1px solid rgba(47, 184, 200, 0.2);
+  background: rgba(47, 184, 200, 0.04);
+}
+
 .wl-input {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -542,9 +609,10 @@ body::after {
   appearance: none;
 }
 
-.wl-input:focus { border-color: var(--cyan); }
+.wl-input:focus      { border-color: var(--cyan); }
 .wl-input::placeholder { color: #3a3a3a; }
-.wl-input.error { border-color: var(--red); }
+.wl-input.error      { border-color: var(--red); }
+.wl-input:disabled   { opacity: 0.6; cursor: not-allowed; }
 
 .wl-btn {
   background: var(--cyan);
@@ -563,12 +631,12 @@ body::after {
 }
 
 .wl-btn:hover:not(:disabled) { background: #3dd4e5; }
-.wl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wl-btn:disabled              { opacity: 0.5; cursor: not-allowed; }
 
 .wl-note {
   font-family: var(--font-mono);
   font-size: 9px;
-  color: #2a2a2a;
+  color: #3a3a3a;
   letter-spacing: 0.05em;
   line-height: 1.7;
 }
@@ -624,7 +692,8 @@ footer {
 
 .ft-links {
   display: flex;
-  gap: 28px;
+  gap: 24px;
+  flex-wrap: wrap;
 }
 
 .ft-link {
@@ -642,7 +711,7 @@ footer {
 .ft-copy {
   font-family: var(--font-mono);
   font-size: 9px;
-  color: #2a2a2a;
+  color: #3a3a3a;
   letter-spacing: 0.1em;
   line-height: 1.9;
   text-align: right;
@@ -651,14 +720,33 @@ footer {
 /* ── RESPONSIVE ── */
 @media (max-width: 900px) {
   .nav { padding: 16px 24px; }
+
   .hero { padding: 100px 24px 72px; }
-  .products, .models, .waitlist-section { padding: 64px 24px; }
-  .card-grid, .model-grid { grid-template-columns: 1fr; }
+
+  .products,
+  .models,
+  .waitlist-section { padding: 64px 24px; }
+
+  /* Single column on mobile */
+  .card-grid { grid-template-columns: 1fr !important; }
+  .card-grid > .pcard { border-right: none; }
+
+  .model-grid {
+    grid-template-columns: 1fr;
+  }
+  .mcard { border-right: none; border-bottom: 1px solid var(--border); }
+  .mcard:last-child { border-bottom: none; }
+
   .waitlist-section { flex-direction: column; gap: 48px; }
   .wl-right { max-width: 100%; width: 100%; }
+
   .hero-stats { flex-direction: column; width: 100%; }
-  .stat-item { border-right: none; border-bottom: 1px solid var(--border); }
+  .stat-item {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
   .stat-item:last-child { border-bottom: none; }
+
   footer { flex-direction: column; align-items: flex-start; }
   .ft-copy { text-align: left; }
 }
