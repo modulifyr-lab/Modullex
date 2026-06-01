@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Syne, DM_Sans, JetBrains_Mono } from 'next/font/google'
+import PaddleProvider from '@/components/PaddleProvider'
 import './globals.css'
 
 const syne = Syne({
@@ -23,8 +24,6 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 })
 
-// metadataBase is the canonical origin — all relative OG/twitter URLs resolve against it.
-// Do NOT also set openGraph.url; that creates a conflict in Next.js 15's metadata boundary.
 export const metadata: Metadata = {
   title: 'Modulifyr · Virtual — Software, Off the Shelf',
   description:
@@ -35,22 +34,15 @@ export const metadata: Metadata = {
     description: 'Software, off the shelf.',
     siteName: 'Modulifyr Virtual',
     type: 'website',
-    // ← no `url` field here; Next.js derives it from metadataBase automatically
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Modulifyr · Virtual',
     description: 'Software, off the shelf.',
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  robots: { index: true, follow: true },
 }
 
-// viewport must be a separate named export in Next.js 15 — never inside metadata.
-// themeColor is intentionally omitted: it triggers a layout-router reconciliation
-// bug in 15.4–15.5.x when combined with App Router client-side navigation.
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -66,7 +58,10 @@ export default function RootLayout({
       lang="en"
       className={`${syne.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        <PaddleProvider />
+        {children}
+      </body>
     </html>
   )
 }
