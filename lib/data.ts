@@ -32,3 +32,7 @@ export const MODEL_COLORS: Record<Product['model'], string> = {
   'One-time': '#F5B52E',
   Subscription: '#E84530',
 }
+
+export function getProductByPriceId(priceId: string): Product | undefined {
+  return PRODUCTS.find(product => product.paddlePriceId === priceId)
+}
