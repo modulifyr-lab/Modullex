@@ -15,12 +15,29 @@
   --amber:      #F5B52E;
   --cyan:       #2FB8C8;
 
-  --void:       #080808;
-  --near-black: #0D0D0D;
-  --surface:    #141414;
-  --border:     #242424;
-  --mid:        #8A8A8A;
-  --white:      #F5F5F5;
+  /* Dark mode variables */
+  --void-dark:       #080808;
+  --near-black-dark: #0D0D0D;
+  --surface-dark:    #141414;
+  --border-dark:     #242424;
+  --mid-dark:        #8A8A8A;
+  --white-dark:      #F5F5F5;
+
+  /* Light mode variables */
+  --void-light:       #F5F5F5;
+  --near-black-light: #EDEDED;
+  --surface-light:    #FFFFFF;
+  --border-light:     #D0D0D0;
+  --mid-light:        #5A5A5A;
+  --white-light:      #0D0D0D;
+
+  /* Dynamic variables */
+  --void:       var(--void-dark);
+  --near-black: var(--near-black-dark);
+  --surface:    var(--surface-dark);
+  --border:     var(--border-dark);
+  --mid:        var(--mid-dark);
+  --white:      var(--white-dark);
 
   --font-display: var(--font-syne),    'Syne',           sans-serif;
   --font-body:    var(--font-dm-sans), 'DM Sans',        sans-serif;
@@ -31,6 +48,16 @@
   --pad-x: 48px;
 }
 
+/* Light mode */
+.light {
+  --void:       var(--void-light);
+  --near-black: var(--near-black-light);
+  --surface:    var(--surface-light);
+  --border:     var(--border-light);
+  --mid:        var(--mid-light);
+  --white:      var(--white-light);
+}
+
 html { scroll-behavior: smooth; }
 
 body {
@@ -39,6 +66,7 @@ body {
   font-family: var(--font-body);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 body::after {
@@ -828,7 +856,418 @@ footer {
   .wl-right { max-width: 100%; width: 100%; }
 
   .footer-inner { flex-direction: column; align-items: flex-start; }
-  .ft-copy { text-align: left; }
+.ft-copy { text-align: left; }
 
-  .legal-body { max-width: 100%; }
+  /* ── ACCOUNT DASHBOARD ───────────────────────────────────────────────────── */
+  .account-page { padding: 96px 0 120px; }
+
+  .account-header { margin-bottom: 48px; }
+
+  .account-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(36px, 5vw, 56px);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin-bottom: 16px;
+    color: var(--white);
+  }
+
+  .account-subtitle {
+    font-size: 15px;
+    color: var(--mid);
+    line-height: 1.75;
+    max-width: 480px;
+  }
+
+  .account-lookup-form { max-width: 560px; }
+
+  .account-field { display: flex; flex-direction: column; gap: 8px; }
+
+  .account-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--mid);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .account-input-row { display: flex; gap: 8px; }
+
+  .account-input { flex: 1; }
+
+  .account-lookup-btn {
+    width: auto;
+    padding: 15px 28px;
+    white-space: nowrap;
+  }
+
+  .account-state-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 48px 0;
+  }
+
+  .account-state-icon {
+    font-size: 32px;
+    color: var(--cyan);
+  }
+
+  .account-state-text {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--mid);
+    letter-spacing: 0.05em;
+  }
+
+  .account-state-error {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--red);
+    letter-spacing: 0.05em;
+  }
+
+  .account-retry-btn {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--cyan);
+    background: none;
+    border: 1px solid rgba(47,184,200,0.3);
+    padding: 10px 20px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .account-retry-btn:hover {
+    background: rgba(47,184,200,0.06);
+    border-color: var(--cyan);
+  }
+
+  .account-results { margin-top: 0; }
+
+  .account-results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  .account-results-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--mid);
+    letter-spacing: 0.05em;
+  }
+
+  .account-back-btn {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--mid);
+    background: none;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0;
+    transition: color 0.15s;
+  }
+
+  .account-back-btn:hover { color: var(--white); }
+
+  .account-empty { padding: 48px 0; }
+
+  .account-empty-text {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--mid);
+    letter-spacing: 0.05em;
+    line-height: 1.8;
+  }
+
+  .account-empty-text a { color: var(--cyan); }
+
+  .orders-list { display: flex; flex-direction: column; gap: 1px; }
+
+  .account-help {
+    margin-top: 64px;
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+  }
+
+  .account-help-text {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #3a3a3a;
+    letter-spacing: 0.05em;
+    line-height: 1.8;
+  }
+
+  .account-help-text a { color: var(--mid); }
+
+  /* ── ORDER CARD ──────────────────────────────────────────────────────────── */
+  .order-card {
+    background: var(--near-black);
+    border: 1px solid var(--border);
+    padding: 28px 32px;
+  }
+
+  .order-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .order-card-left { display: flex; align-items: center; gap: 10px; }
+
+  .order-codename {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--white);
+    letter-spacing: 0.08em;
+  }
+
+  .order-model-tag {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    padding: 3px 8px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid;
+  }
+
+  .order-meta-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .order-date {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--mid);
+    letter-spacing: 0.05em;
+  }
+
+  .order-status {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .order-license-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+
+  .order-license-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--mid);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .order-license-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .order-license-key {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--cyan);
+    letter-spacing: 0.05em;
+  }
+
+  .order-license-actions { display: flex; gap: 8px; }
+
+  .order-action-btn {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--mid);
+    background: none;
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .order-action-btn:hover {
+    color: var(--white);
+    border-color: var(--white);
+  }
+
+  .order-action-btn--primary {
+    color: var(--cyan);
+    border-color: rgba(47,184,200,0.4);
+  }
+
+  .order-action-btn--primary:hover {
+    color: var(--cyan);
+    border-color: var(--cyan);
+    background: rgba(47,184,200,0.06);
+  }
+
+  .order-license-pending {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--amber);
+    letter-spacing: 0.05em;
+    padding: 12px 0;
+    margin-bottom: 20px;
+  }
+
+  .order-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .order-ref {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: #3a3a3a;
+    letter-spacing: 0.1em;
+  }
+
+  .order-download-note {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--amber);
+    letter-spacing: 0.05em;
+  }
+
+  .order-refund-note {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--mid);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── PRODUCT GRID BUY BUTTONS ────────────────────────────────────────────── */
+  .card-buy-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .card-price-free {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: #4ade80;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .card-price {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--white);
+  }
+
+  .card-price-preview {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--mid);
+    letter-spacing: 0.08em;
+  }
+
+  .card-buy-btn {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: var(--cyan);
+    background: none;
+    border: 1px solid rgba(47,184,200,0.35);
+    padding: 7px 14px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .card-buy-btn:hover {
+    background: rgba(47,184,200,0.08);
+    border-color: var(--cyan);
+  }
+
+  .card-buy-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .card-coming-soon {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: #3a3a3a;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ── RESPONSIVE ───────────────────────────────────────────────────────────── */
+  @media (max-width: 1024px) {
+    :root { --pad-x: 32px; }
+  }
+
+  @media (max-width: 768px) {
+    :root { --pad-x: 24px; }
+
+    .nav-links { display: none; }
+
+    .hero-stats {
+      flex-direction: column;
+      width: 100%;
+    }
+    .stat-item {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .stat-item:last-child { border-bottom: none; }
+
+    .card-grid { grid-template-columns: 1fr !important; }
+    .card-grid > .pcard { border-right: none !important; }
+
+    .model-grid { grid-template-columns: 1fr; }
+    .mcard { border-right: none; border-bottom: 1px solid var(--border); }
+    .mcard:last-child { border-bottom: none; }
+
+    .waitlist-inner { flex-direction: column; gap: 48px; }
+    .wl-right { max-width: 100%; width: 100%; }
+
+    .footer-inner { flex-direction: column; align-items: flex-start; }
+    .ft-copy { text-align: left; }
+
+    .legal-body { max-width: 100%; }
+
+    .account-input-row { flex-direction: column; }
+    .account-lookup-btn { width: 100%; }
+
+    .order-card { padding: 20px; }
+    .order-card-header { flex-direction: column; }
+    .order-meta-right { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .order-license-row { flex-direction: column; align-items: flex-start; }
+  }
 }

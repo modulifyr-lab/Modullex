@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Syne, DM_Sans, JetBrains_Mono } from 'next/font/google'
 import PaddleProvider from '@/components/PaddleProvider'
+import { ThemeProvider } from '@/components/ThemeProvider'
 import './globals.css'
 
 const syne = Syne({
@@ -57,10 +58,13 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${syne.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
     >
       <body>
-        <PaddleProvider />
-        {children}
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+          <PaddleProvider />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   )

@@ -19,17 +19,19 @@ const MODELS = [
 export default function Models() {
   return (
     <section className="models">
-      <div className="section-tag">02 — Revenue Models</div>
-      <h2 className="section-title">How Virtual products are sold</h2>
+      <div className="container">
+        <div className="section-tag">02 — Revenue Models</div>
+        <h2 className="section-title">How Virtual products are sold</h2>
 
-      <div className="model-grid">
-        {MODELS.map((m) => (
-          <div className="mcard" key={m.name}>
-            <div className="mcard-bar" style={{ background: m.color }} />
-            <div className="mcard-name">{m.name}</div>
-            <p className="mcard-desc">{m.desc}</p>
-          </div>
-        ))}
+        <div className="model-grid">
+          {MODELS.map((m) => (
+            <div className="mcard" key={m.name}>
+              <div className="mcard-bar" style={{ background: m.color }} />
+              <div className="mcard-name">{m.name}</div>
+              <p className="mcard-desc">{m.desc}</p>
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   )

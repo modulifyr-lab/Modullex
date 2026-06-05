@@ -100,64 +100,68 @@ export default function WaitlistSection() {
       className={`waitlist-section${highlighted ? ' waitlist-section--flash' : ''}`}
       id="waitlist"
     >
-      <div className="wl-left">
-        <div className="section-tag">03 — Waitlist</div>
-        <h2 className="wl-headline">
-          Be first.<br />
-          <span>Not just early.</span>
-        </h2>
-        <p className="wl-body">
-          Virtual products are released when they&apos;re ready — not on a marketing
-          calendar. One email on first release. No newsletters, no drip campaigns.
-        </p>
-      </div>
+      <div className="container">
+        <div className="waitlist-inner">
+          <div className="wl-left">
+            <div className="section-tag">03 — Waitlist</div>
+            <h2 className="wl-headline">
+              Be first.<br />
+              <span>Not just early.</span>
+            </h2>
+            <p className="wl-body">
+              Virtual products are released when they&apos;re ready — not on a marketing
+              calendar. One email on first release. No newsletters, no drip campaigns.
+            </p>
+          </div>
 
-      <div className="wl-right">
-        {status === 'success' ? (
-          <div className="wl-success">
-            <p>
-              // Registered.<br />
-              You&apos;ll be notified when the first product ships.<br />
-              Nothing else from us until then.
-            </p>
-          </div>
-        ) : (
-          <div className="wl-form">
-            {fromProduct && (
-              <p className="wl-product-context">
-                // Interested in {fromProduct}
-              </p>
+          <div className="wl-right">
+            {status === 'success' ? (
+              <div className="wl-success">
+                <p>
+                  // Registered.<br />
+                  You&apos;ll be notified when the first product ships.<br />
+                  Nothing else from us until then.
+                </p>
+              </div>
+            ) : (
+              <div className="wl-form">
+                {fromProduct && (
+                  <p className="wl-product-context">
+                    // Interested in {fromProduct}
+                  </p>
+                )}
+                <input
+                  className={`wl-input${inputError ? ' error' : ''}`}
+                  type="email"
+                  placeholder="your@email.com"
+                  value={email}
+                  onChange={handleChange}
+                  onKeyDown={handleKey}
+                  disabled={status === 'loading'}
+                  autoComplete="email"
+                  aria-label="Email address"
+                  aria-invalid={inputError}
+                />
+                <button
+                  className="wl-btn"
+                  onClick={handleSubmit}
+                  disabled={status === 'loading'}
+                  type="button"
+                >
+                  {status === 'loading' ? 'Submitting...' : 'Join the Waitlist'}
+                </button>
+                {errorMsg && (
+                  <p className="wl-error-msg" role="alert">
+                    {errorMsg}
+                  </p>
+                )}
+                <p className="wl-note">
+                  // One email on launch. No account required. No marketing.
+                </p>
+              </div>
             )}
-            <input
-              className={`wl-input${inputError ? ' error' : ''}`}
-              type="email"
-              placeholder="your@email.com"
-              value={email}
-              onChange={handleChange}
-              onKeyDown={handleKey}
-              disabled={status === 'loading'}
-              autoComplete="email"
-              aria-label="Email address"
-              aria-invalid={inputError}
-            />
-            <button
-              className="wl-btn"
-              onClick={handleSubmit}
-              disabled={status === 'loading'}
-              type="button"
-            >
-              {status === 'loading' ? 'Submitting...' : 'Join the Waitlist'}
-            </button>
-            {errorMsg && (
-              <p className="wl-error-msg" role="alert">
-                {errorMsg}
-              </p>
-            )}
-            <p className="wl-note">
-              // One email on launch. No account required. No marketing.
-            </p>
           </div>
-        )}
+        </div>
       </div>
     </section>
   )
