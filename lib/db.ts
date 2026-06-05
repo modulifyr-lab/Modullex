@@ -32,10 +32,6 @@ import { createClient } from '@supabase/supabase-js'
 const url = process.env.SUPABASE_URL
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY
 
-if (process.env.NODE_ENV === 'production' && (!url || !key)) {
-  throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set')
-}
-
 export const db = createClient(
   url ?? 'https://placeholder.supabase.co',
   key ?? 'placeholder'
