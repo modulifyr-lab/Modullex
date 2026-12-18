@@ -77,50 +77,61 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
 
     seenEmails.add(email)
 
-    // ── Send notification via cPanel SMTP ───────────────────────────────
-    const transporter = nodemailer.createTransport({
-      host:   process.env.SMTP_HOST,
-      port:   Number(process.env.SMTP_PORT ?? 587),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    })
+    // ── Send notification via cPanel SMTP (if configured) ───────────────────
+    const smtpConfigured = Boolean(
+      process.env.SMTP_HOST &&
+      process.env.SMTP_USER &&
+      process.env.SMTP_PASS &&
+      process.env.NOTIFY_EMAIL
+    )
 
-    const productLine = productCode
-      ? `<p style="margin-bottom:8px;"><strong>Interested in:</strong> ${productCode}</p>`
-      : ''
+    if (smtpConfigured) {
+      const transporter = nodemailer.createTransport({
+        host:   process.env.SMTP_HOST,
+        port:   Number(process.env.SMTP_PORT ?? 587),
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: {
+          user: process.env.SMTP_USER,
+          pass: process.env.SMTP_PASS,
+        },
+      })
 
-    await transporter.sendMail({
-      from:    `"Modulifyr Virtual" <${process.env.SMTP_USER}>`,
-      to:      process.env.NOTIFY_EMAIL,
-      subject: `[Virtual] New Waitlist Signup${productCode ? ` — ${productCode}` : ''}`,
-      text: [
-        'New waitlist signup:',
-        '',
-        `Email:       ${email}`,
-        productCode ? `Product:     ${productCode}` : null,
-        `IP:          ${ip}`,
-        `Timestamp:   ${new Date().toISOString()}`,
-        `Source:      virtual.modulifyr.com`,
-      ].filter(Boolean).join('\n'),
-      html: `
-        <div style="font-family:monospace;background:#0D0D0D;color:#F5F5F5;padding:32px;border:1px solid #242424;">
-          <p style="color:#2FB8C8;font-size:11px;letter-spacing:2px;margin-bottom:24px;">
-            MODULIFYR VIRTUAL — WAITLIST NOTIFICATION
-          </p>
-          <p style="margin-bottom:8px;"><strong>Email:</strong> ${email}</p>
-          ${productLine}
-          <p style="margin-bottom:8px;"><strong>IP:</strong> ${ip}</p>
-          <p style="margin-bottom:8px;"><strong>Time:</strong> ${new Date().toISOString()}</p>
-          <p style="margin-bottom:8px;"><strong>Source:</strong> virtual.modulifyr.com</p>
-          <p style="color:#242424;margin-top:32px;font-size:10px;">
-            Modulifyr · Birtamode, Jhapa, Nepal
-          </p>
-        </div>
-      `,
-    })
+      const productLine = productCode
+        ? `<p style="margin-bottom:8px;"><strong>Interested in:</strong> ${productCode}</p>`
+        : ''
+
+      await transporter.sendMail({
+        from:    `"Modullex by Modulifyr" <${process.env.SMTP_USER}>`,
+        to:      process.env.NOTIFY_EMAIL,
+        subject: `[Modullex] New Waitlist Signup${productCode ? ` — ${productCode}` : ''}`,
+        text: [
+          'New waitlist signup:',
+          '',
+          `Email:       ${email}`,
+          productCode ? `Product:     ${productCode}` : null,
+          `IP:          ${ip}`,
+          `Timestamp:   ${new Date().toISOString()}`,
+          `Source:      modullex.modulifyr.com`,
+        ].filter(Boolean).join('\n'),
+        html: `
+          <div style="font-family:monospace;background:#0D0D0D;color:#F5F5F5;padding:32px;border:1px solid #242424;">
+            <p style="color:#2FB8C8;font-size:11px;letter-spacing:2px;margin-bottom:24px;">
+              MODULLEX BY MODULIFYR — WAITLIST NOTIFICATION
+            </p>
+            <p style="margin-bottom:8px;"><strong>Email:</strong> ${email}</p>
+            ${productLine}
+            <p style="margin-bottom:8px;"><strong>IP:</strong> ${ip}</p>
+            <p style="margin-bottom:8px;"><strong>Time:</strong> ${new Date().toISOString()}</p>
+            <p style="margin-bottom:8px;"><strong>Source:</strong> modullex.modulifyr.com</p>
+            <p style="color:#242424;margin-top:32px;font-size:10px;">
+              Modulifyr · Birtamode, Jhapa, Nepal
+            </p>
+          </div>
+        `,
+      })
+    } else {
+      console.warn('[waitlist] SMTP not configured — stored signup in memory:', email)
+    }
 
     return NextResponse.json(
       { success: true, message: 'Registered successfully.' },

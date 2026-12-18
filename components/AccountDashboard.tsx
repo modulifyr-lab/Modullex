@@ -1,13 +1,14 @@
 'use client'
 
-import { useState } from 'react'
-import type { Order } from '@/lib/types'
+import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
+import { Download, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react'
+import type { Order, Product, ProductDownload } from '@/lib/types'
 import { PRODUCTS, MODEL_COLORS } from '@/lib/data'
 
 type ViewState = 'form' | 'loading' | 'results' | 'error'
 
 function maskKey(key: string): string {
-  // Shows: MFVR-????-????-????-XXXX (last group visible)
   const parts = key.split('-')
   if (parts.length !== 5) return key
   return `${parts[0]}-????-????-????-${parts[4]}`
@@ -15,45 +16,86 @@ function maskKey(key: string): string {
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-US', {
-    year: 'numeric', month: 'short', day: 'numeric',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
   })
 }
 
-function getProductMeta(productId: string) {
+function getProductMeta(productId: string): Product | undefined {
   return PRODUCTS.find((p) => p.id === productId)
 }
 
 function OrderCard({ order }: { order: Order }) {
-  const [revealed,  setRevealed]  = useState(false)
-  const [copied,    setCopied]    = useState(false)
+  const [revealed, setRevealed] = useState(false)
+  const [copiedKey, setCopiedKey] = useState(false)
+  const [copiedSha, setCopiedSha] = useState<string | null>(null)
+  const [showChangelog, setShowChangelog] = useState(false)
+
   const product = getProductMeta(order.productId)
-  const color   = product ? MODEL_COLORS[product.model] : 'var(--cyan)'
+  const color = product ? MODEL_COLORS[product.pricingModel] : 'var(--accent-cyan)'
 
   async function copyKey() {
     if (!order.licenseKey) return
     await navigator.clipboard.writeText(order.licenseKey)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setCopiedKey(true)
+    setTimeout(() => setCopiedKey(false), 2000)
+  }
+
+  async function copyChecksum(dl: ProductDownload) {
+    await navigator.clipboard.writeText(dl.sha256)
+    setCopiedSha(dl.fileName)
+    setTimeout(() => setCopiedSha(null), 2000)
+  }
+
+  function downloadInstallerManifest(dl: ProductDownload) {
+    const content = [
+      `Modullex Verified Software Package`,
+      `Product: ${product?.name ?? order.productCodename} (${product?.version ?? ''})`,
+      `Target OS: ${dl.os}`,
+      `Installer Binary: ${dl.fileName} (${dl.size})`,
+      `SHA-256: ${dl.sha256}`,
+      `Order ID: ${order.orderId}`,
+      `License Key: ${order.licenseKey ?? 'Pending'}`,
+      ``,
+      `Portal: https://modullex.modulifyr.com/account`,
+      `Support: hello@modulifyr.com`,
+    ].join('\n')
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${dl.fileName}.license-bundle.txt`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
   }
 
   const statusColor =
-    order.status === 'active'   ? '#4ade80' :
-    order.status === 'refunded' ? 'var(--amber)' :
-    'var(--red)'
+    order.status === 'active'
+      ? 'var(--accent-emerald)'
+      : order.status === 'refunded'
+        ? 'var(--accent-amber)'
+        : 'var(--accent-coral)'
 
   return (
     <div className="order-card">
       <div className="order-card-header">
         <div className="order-card-left">
-          <span className="order-codename">{order.productCodename}</span>
+          <span className="order-codename">
+            {product?.name ?? order.productCodename}
+          </span>
           {product && (
             <span
-              className="order-model-tag"
-              style={{ color, borderColor: `${color}4D`, background: `${color}0F` }}
+              className="model-tag"
+              style={{ color, borderColor: `${color}4D`, background: `${color}14` }}
             >
-              {product.model}
+              {product.pricingModel}
             </span>
           )}
+          {product && <span className="platform-pill">{product.version}</span>}
         </div>
         <div className="order-meta-right">
           <span className="order-date">{formatDate(order.createdAt)}</span>
@@ -72,7 +114,7 @@ function OrderCard({ order }: { order: Order }) {
             </code>
             <div className="order-license-actions">
               <button
-                className="order-action-btn"
+                className="btn-ghost btn-sm"
                 onClick={() => setRevealed((r) => !r)}
                 type="button"
               >
@@ -80,11 +122,12 @@ function OrderCard({ order }: { order: Order }) {
               </button>
               {revealed && (
                 <button
-                  className="order-action-btn order-action-btn--primary"
+                  className="btn-primary btn-sm"
                   onClick={copyKey}
                   type="button"
                 >
-                  {copied ? 'Copied ✓' : 'Copy'}
+                  {copiedKey ? <Check size={13} /> : <Copy size={13} />}
+                  {copiedKey ? 'Copied' : 'Copy'}
                 </button>
               )}
             </div>
@@ -96,34 +139,99 @@ function OrderCard({ order }: { order: Order }) {
         </div>
       )}
 
+      {order.status === 'active' && product && product.downloads.length > 0 && (
+        <div className="portal-downloads">
+          <div className="order-license-label">Download Center</div>
+          <div className="portal-download-list">
+            {product.downloads.map((dl) => (
+              <div key={dl.fileName} className="portal-download-row">
+                <div>
+                  <div className="portal-dl-os">
+                    {dl.os} · <span style={{ color: 'var(--text-muted)' }}>{dl.size}</span>
+                  </div>
+                  <div className="portal-dl-file">{dl.fileName}</div>
+                </div>
+                <div className="portal-dl-actions">
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => copyChecksum(dl)}
+                    title={`SHA-256: ${dl.sha256}`}
+                  >
+                    {copiedSha === dl.fileName ? 'SHA Copied' : 'Copy SHA-256'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={() => downloadInstallerManifest(dl)}
+                  >
+                    <Download size={13} />
+                    Download
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="order-card-footer">
-        <span className="order-ref">Order #{order.orderId}</span>
-        {order.status === 'active' && product?.downloadFileName && (
-          <span className="order-download-note">
-            // Download available in next release
-          </span>
-        )}
-        {order.status === 'refunded' && (
-          <span className="order-refund-note">This order has been refunded</span>
-        )}
+        <span>Order #{order.orderId}</span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          {product && product.changelog.length > 0 && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              onClick={() => setShowChangelog((prev) => !prev)}
+            >
+              Release Changelog
+              {showChangelog ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
+          )}
+          {product && (
+            <Link href={`/products/${product.slug}`} className="payment-terms-link">
+              Product Specs →
+            </Link>
+          )}
+        </div>
       </div>
+
+      {showChangelog && product && (
+        <div className="portal-changelog">
+          {product.changelog.map((entry) => (
+            <div key={entry.version} className="portal-changelog-entry">
+              <div className="portal-changelog-head">
+                <strong>{entry.version}</strong>
+                <span>{entry.date}</span>
+              </div>
+              <ul className="portal-changelog-notes">
+                {entry.notes.map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
 export default function AccountDashboard() {
-  const [viewState, setViewState]   = useState<ViewState>('form')
-  const [email,     setEmail]       = useState('')
-  const [inputErr,  setInputErr]    = useState(false)
-  const [orders,    setOrders]      = useState<Order[]>([])
-  const [errorMsg,  setErrorMsg]    = useState('')
+  const [viewState, setViewState] = useState<ViewState>('form')
+  const [email, setEmail] = useState('')
+  const [reference, setReference] = useState('')
+  const [inputErr, setInputErr] = useState(false)
+  const [orders, setOrders] = useState<Order[]>([])
+  const [errorMsg, setErrorMsg] = useState('')
 
   function validate(v: string) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)
   }
 
-  async function handleLookup() {
-    const trimmed = email.trim().toLowerCase()
+  const runLookup = useCallback(async (targetEmail: string, targetRef?: string) => {
+    const trimmed = targetEmail.trim().toLowerCase()
     if (!trimmed || !validate(trimmed)) {
       setInputErr(true)
       return
@@ -133,10 +241,13 @@ export default function AccountDashboard() {
     setViewState('loading')
 
     try {
-      const res  = await fetch('/api/account/lookup', {
-        method:  'POST',
+      const res = await fetch('/api/account/lookup', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ email: trimmed }),
+        body: JSON.stringify({
+          email: trimmed,
+          reference: targetRef?.trim() || undefined,
+        }),
       })
       const data = await res.json()
 
@@ -158,15 +269,33 @@ export default function AccountDashboard() {
       setErrorMsg('Network error. Check your connection.')
       setViewState('error')
     }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const queryEmail = new URLSearchParams(window.location.search).get('email')
+    if (queryEmail && validate(queryEmail)) {
+      setEmail(queryEmail)
+      void runLookup(queryEmail)
+    }
+  }, [runLookup])
+
+  async function handleLookup(e: React.FormEvent) {
+    e.preventDefault()
+    await runLookup(email, reference)
   }
 
-  function handleKey(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') { e.preventDefault(); handleLookup() }
+  function loadDemoAccount() {
+    const demoEmail = 'demo@modulifyr.com'
+    setEmail(demoEmail)
+    setReference('')
+    void runLookup(demoEmail)
   }
 
   function reset() {
     setViewState('form')
     setEmail('')
+    setReference('')
     setOrders([])
     setErrorMsg('')
     setInputErr(false)
@@ -175,89 +304,113 @@ export default function AccountDashboard() {
   return (
     <div className="account-page">
       <div className="container">
-
-        {/* ── Header ─────────────────────────────────────── */}
         <div className="account-header">
-          <div className="section-tag">Account</div>
-          <h1 className="account-title">Your Purchases</h1>
+          <div className="section-tag">License Portal</div>
+          <h1 className="account-title">Licenses, Downloads &amp; Changelogs</h1>
           <p className="account-subtitle">
-            Enter the email address you used at checkout to retrieve your
-            license keys and order history.
+            Enter your checkout email address—and optionally your order or license ID—to
+            access license keys, verified OS installers, SHA-256 checksums, and release notes.
           </p>
         </div>
 
-        {/* ── Lookup Form ─────────────────────────────────── */}
         {viewState === 'form' && (
-          <div className="account-lookup-form">
-            <div className="account-field">
-              <label className="account-label" htmlFor="lookup-email">
-                Purchase Email
-              </label>
-              <div className="account-input-row">
-                <input
-                  id="lookup-email"
-                  className={`wl-input account-input${inputErr ? ' error' : ''}`}
-                  type="email"
-                  placeholder="your@email.com"
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); setInputErr(false) }}
-                  onKeyDown={handleKey}
-                  autoComplete="email"
-                  aria-invalid={inputErr}
-                />
-                <button
-                  className="wl-btn account-lookup-btn"
-                  onClick={handleLookup}
-                  type="button"
-                >
-                  Look Up Orders
-                </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '640px' }}>
+            <form className="account-lookup-form" onSubmit={handleLookup} noValidate>
+              <div className="account-field-grid">
+                <div className="account-field">
+                  <label className="account-label" htmlFor="lookup-email">
+                    Purchase Email *
+                  </label>
+                  <input
+                    id="lookup-email"
+                    className={`wl-input${inputErr ? ' error' : ''}`}
+                    type="email"
+                    placeholder="you@company.com"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      setInputErr(false)
+                    }}
+                    autoComplete="email"
+                    aria-invalid={inputErr}
+                  />
+                </div>
+
+                <div className="account-field">
+                  <label className="account-label" htmlFor="lookup-ref">
+                    Order / License ID (Optional)
+                  </label>
+                  <input
+                    id="lookup-ref"
+                    className="wl-input"
+                    type="text"
+                    placeholder="e.g. MLX-2026-8419"
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                  />
+                </div>
               </div>
+
               {inputErr && (
-                <p className="wl-error-msg">Enter a valid email address.</p>
+                <p className="wl-error-msg" style={{ marginBottom: '12px' }}>
+                  Enter a valid purchase email address.
+                </p>
               )}
+
+              <button className="btn-primary btn-block" type="submit">
+                Look Up Licenses &amp; Downloads →
+              </button>
+            </form>
+
+            <div className="demo-seed-bar">
+              <span>Want to preview the portal?</span>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={loadDemoAccount}
+              >
+                Load Demo Orders (demo@modulifyr.com) →
+              </button>
             </div>
           </div>
         )}
 
-        {/* ── Loading ─────────────────────────────────────── */}
         {viewState === 'loading' && (
           <div className="account-state-block">
-            <div className="account-state-icon">⟳</div>
-            <p className="account-state-text">Looking up your orders...</p>
+            <p className="account-state-text">Looking up your Modullex orders...</p>
           </div>
         )}
 
-        {/* ── Error ───────────────────────────────────────── */}
         {viewState === 'error' && (
           <div className="account-state-block">
             <p className="account-state-error">{errorMsg}</p>
-            <button className="account-retry-btn" onClick={reset} type="button">
-              Try again
+            <button className="btn-ghost btn-sm" onClick={reset} type="button">
+              Try Again
             </button>
           </div>
         )}
 
-        {/* ── Results ─────────────────────────────────────── */}
         {viewState === 'results' && (
-          <div className="account-results">
+          <div>
             <div className="account-results-header">
               <p className="account-results-meta">
                 {orders.length === 0
-                  ? 'No orders found for this email.'
+                  ? `No matching orders found for ${email}`
                   : `${orders.length} order${orders.length !== 1 ? 's' : ''} found for ${email}`}
               </p>
-              <button className="account-back-btn" onClick={reset} type="button">
-                ← Different email
+              <button className="btn-ghost btn-sm" onClick={reset} type="button">
+                ← New Lookup
               </button>
             </div>
 
             {orders.length === 0 ? (
               <div className="account-empty">
                 <p className="account-empty-text">
-                  No purchases found. If you believe this is an error, email{' '}
-                  <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a>{' '}
-                  with your order reference.
+                  No purchases matched your lookup. Purchased via eSewa, Khalti, Fonepay,
+                  or ConnectIPS and waiting for manual verification? Reach out via our{' '}
+                  <Link href="/contact">Contact page</Link> or email{' '}
+                  <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a> with your
+                  payment receipt.
                 </p>
               </div>
             ) : (
@@ -270,14 +423,15 @@ export default function AccountDashboard() {
           </div>
         )}
 
-        {/* ── Help ────────────────────────────────────────── */}
         <div className="account-help">
           <p className="account-help-text">
-            // Problems with your license?{' '}
-            <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a>
+            // Need a machine reset or invoice copy?{' '}
+            <Link href="/contact" style={{ color: 'var(--accent-cyan)' }}>
+              Open a Support Request
+            </Link>{' '}
+            or email <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a>
           </p>
         </div>
-
       </div>
     </div>
   )

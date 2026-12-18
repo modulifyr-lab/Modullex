@@ -12,6 +12,9 @@ let initialising = false
 let initPromise: Promise<Paddle | undefined> | null = null
 
 export async function getPaddle(): Promise<Paddle | undefined> {
+  const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? ''
+  if (!token) return undefined
+
   if (instance) return instance
   if (initPromise) return initPromise
 
@@ -21,7 +24,7 @@ export async function getPaddle(): Promise<Paddle | undefined> {
       process.env.NEXT_PUBLIC_PADDLE_ENV === 'sandbox'
         ? 'sandbox'
         : 'production',
-    token: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '',
+    token,
   }).then((paddle) => {
     instance = paddle
     initialising = false

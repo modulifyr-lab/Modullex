@@ -4,7 +4,7 @@
  * Receives Paddle Billing events and fulfils orders.
  *
  * Configure in Paddle Dashboard → Developer Tools → Notifications:
- *   URL:    https://virtual.modulifyr.com/api/webhooks/paddle
+ *   URL:    https://modullex.modulifyr.com/api/webhooks/paddle
  *   Events: transaction.completed, adjustment.created
  *   ✓ Enable "Include sensitive fields" so customer.email is in the payload
  *
@@ -86,15 +86,27 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let event: any
+  interface PaddleWebhookEvent {
+    event_type: string
+    data: {
+      id?: string
+      customer_id?: string
+      items?: Array<{ price_id: string }>
+      customer?: { email?: string; name?: string }
+      action?: string
+      status?: string
+      transaction_id?: string
+    }
+  }
+
+  let event: PaddleWebhookEvent
   try {
-    event = JSON.parse(rawBody)
+    event = JSON.parse(rawBody) as PaddleWebhookEvent
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  const eventType = event.event_type as string
+  const eventType = event.event_type
 
   // ── transaction.completed → fulfil order ─────────────────────────────
   if (eventType === 'transaction.completed') {
@@ -265,11 +277,11 @@ async function sendLicenseEmail(p: LicenseEmailParams) {
 
   const first      = p.name?.split(' ')[0]
   const greeting   = first ? `Hi ${first},` : 'Hi,'
-  const base       = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://virtual.modulifyr.com'
+  const base       = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://modullex.modulifyr.com'
   const accountUrl = `${base}/account`
 
   await transporter.sendMail({
-    from:    `"Modulifyr Virtual" <${process.env.SMTP_USER}>`,
+    from:    `"Modullex by Modulifyr" <${process.env.SMTP_USER}>`,
     to:      p.to,
     subject: `Your ${p.productName} license — ${p.txnId}`,
     text: [
@@ -277,9 +289,9 @@ async function sendLicenseEmail(p: LicenseEmailParams) {
       `Your purchase of ${p.productName} is confirmed.`, '',
       'LICENSE KEY', p.licenseKey, '',
       `Activates on up to ${p.maxActivations} machines.`,
-      `Account dashboard: ${accountUrl}`, '',
+      `License portal: ${accountUrl}`, '',
       'How to activate:',
-      '1. Download from your account dashboard',
+      '1. Download from your license portal',
       '2. Launch the app — enter your key when prompted',
       '3. Click Activate', '',
       'Questions? hello@modulifyr.com',
@@ -289,7 +301,7 @@ async function sendLicenseEmail(p: LicenseEmailParams) {
 <div style="font-family:'JetBrains Mono',monospace;background:#0D0D0D;color:#F5F5F5;
             padding:48px;max-width:600px;margin:0 auto;border:1px solid #242424;">
   <p style="color:#2FB8C8;font-size:9px;letter-spacing:3px;margin:0 0 40px;text-transform:uppercase;">
-    Modulifyr Virtual — License Delivery
+    Modullex by Modulifyr — License Delivery
   </p>
   <p style="font-size:14px;line-height:1.7;margin:0 0 24px;">${greeting}</p>
   <p style="font-size:13px;line-height:1.75;color:#8A8A8A;margin:0 0 36px;">
@@ -303,7 +315,7 @@ async function sendLicenseEmail(p: LicenseEmailParams) {
   <div style="margin-bottom:36px;">
     <p style="color:#8A8A8A;font-size:9px;letter-spacing:3px;margin:0 0 16px;text-transform:uppercase;">How to Activate</p>
     <ol style="margin:0;padding-left:20px;color:#6A6A6A;font-size:12px;line-height:2.2;">
-      <li>Go to your <a href="${accountUrl}" style="color:#2FB8C8;text-decoration:none;">account dashboard</a> and download</li>
+      <li>Go to your <a href="${accountUrl}" style="color:#2FB8C8;text-decoration:none;">license portal</a> and download</li>
       <li>Launch the app and enter your key when prompted</li>
       <li>Click Activate</li>
     </ol>
@@ -313,7 +325,7 @@ async function sendLicenseEmail(p: LicenseEmailParams) {
   </p>
   <hr style="border:none;border-top:1px solid #1A1A1A;margin:32px 0 24px;">
   <p style="font-size:10px;color:#2A2A2A;line-height:2;margin:0;">
-    Modulifyr Virtual · virtual.modulifyr.com<br>
+    Modullex · A division of Modulifyr · modullex.modulifyr.com<br>
     Birtamode, Jhapa, Nepal<br>
     <a href="mailto:hello@modulifyr.com" style="color:#2A2A2A;">hello@modulifyr.com</a>
   </p>

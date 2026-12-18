@@ -1,57 +1,57 @@
-import { PRODUCTS } from '@/lib/data'
+import Link from 'next/link'
+import HeroStage from '@/components/HeroStage'
 
 export default function Hero() {
-  const inDev  = PRODUCTS.filter((p) => p.status === 'in-development').length
-  const live   = PRODUCTS.filter((p) => p.status === 'live').length
-  const target = new Date().getFullYear()
-
   return (
     <section className="hero">
-      <div className="hero-grid" />
-      <div className="hero-glow-a" />
-      <div className="hero-glow-b" />
-
       <div className="container">
-        <div className="hero-content">
-          <div className="hero-eyebrow">
-            <div className="eyebrow-line" />
-            <span className="eyebrow-text">virtual.modulifyr.com</span>
+        <div className="hero-split">
+          <div className="hero-left">
+            <div className="hero-eyebrow">
+              <span className="eyebrow-dot" aria-hidden="true" />
+              <span className="eyebrow-text">
+                MODULLEX · INDEPENDENT SOFTWARE STUDIO
+              </span>
+            </div>
+
+            <h1 className="hero-headline">
+              Software{' '}
+              <span className="headline-amber">off the</span>{' '}
+              <span className="headline-cyan">shelf.</span>
+            </h1>
+
+            <p className="hero-body">
+              Modullex is the commercial software division of Modulifyr. Ready-to-deploy
+              tools built in-house—transparent licensing, direct ownership, zero agency
+              timelines.
+            </p>
+
+            <div className="hero-ctas">
+              <Link href="/products" className="btn-primary">
+                Explore Products →
+              </Link>
+              <Link href="/demos" className="btn-ghost">
+                View Interactive Demos
+              </Link>
+            </div>
+
+            <div className="hero-trust-grid">
+              <div className="trust-cell">
+                <div className="trust-title">Direct</div>
+                <div className="trust-sub">Ownership &amp; Licensing</div>
+              </div>
+              <div className="trust-cell">
+                <div className="trust-title">Cross-Platform</div>
+                <div className="trust-sub">Desktop · Web · Mobile</div>
+              </div>
+              <div className="trust-cell">
+                <div className="trust-title">NPR + USD</div>
+                <div className="trust-sub">Local &amp; Global Payments</div>
+              </div>
+            </div>
           </div>
 
-          <h1 className="hero-headline">
-            Software
-            <em className="headline-em">
-              off the <span className="headline-sub-em">shelf.</span>
-            </em>
-          </h1>
-
-          <div className="hero-rule" />
-
-          <p className="hero-body">
-            Modulifyr Virtual is the consumer arm of Modulifyr. We build opinionated
-            software products internally and sell them directly to end users — no client
-            work, no custom specifications. Products ship when they&apos;re ready.
-            Pricing varies by model.
-          </p>
-
-          <div className="hero-stats">
-            <div className="stat-item">
-              <div className="stat-num" style={{ color: 'var(--amber)' }}>
-                {inDev}
-              </div>
-              <div className="stat-lbl">In Development</div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-num">{live}</div>
-              <div className="stat-lbl">Live Products</div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-num" style={{ color: 'var(--cyan)' }}>
-                {target}
-              </div>
-              <div className="stat-lbl">First Release Target</div>
-            </div>
-          </div>
+          <HeroStage />
         </div>
       </div>
     </section>

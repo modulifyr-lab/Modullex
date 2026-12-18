@@ -3,96 +3,77 @@ import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — Modulifyr Virtual',
-  description: 'Privacy policy for Modulifyr Virtual. Consumer software products sold directly by Modulifyr.',
+  title: 'Privacy Policy',
+  description:
+    'Privacy policy for Modullex, a commercial software division of Modulifyr.',
 }
 
 export default function PrivacyPage() {
   return (
     <>
       <Nav />
-      <div className="container">
-        <div className="page-hero">
-          <div className="page-hero-inner">
+      <main>
+        <section className="page-hero">
+          <div className="container">
             <div className="section-tag">Legal</div>
             <h1 className="page-title">Privacy Policy</h1>
             <p className="page-subtitle">
-              How Modulifyr Virtual collects, uses, and protects your data when you purchase and use our software products.
+              How Modullex collects, uses, and protects your data when you purchase and
+              run our software products.
             </p>
           </div>
-        </div>
+        </section>
 
-        <div className="legal-page">
-          <div className="legal-body">
-            <section className="legal-section">
-              <h2>Information We Collect</h2>
-              <p>
-                When you purchase software from Modulifyr Virtual, we collect information necessary to process your purchase and deliver your license. This includes your email address, payment information processed securely through Paddle (our payment provider), and the products you have purchased. We do not collect unnecessary personal data beyond what is required for transaction processing and license delivery.
-              </p>
-            </section>
+        <section className="legal-page">
+          <div className="container">
+            <div className="legal-body">
+              <div className="legal-section">
+                <h2>Information We Collect</h2>
+                <p>
+                  When you purchase software from Modullex, we collect only the information
+                  needed to fulfil your order and deliver your license key—specifically
+                  your email address, optional name, and purchased product metadata. Card
+                  payments are processed by Paddle, and local NPR payments are settled via
+                  verified gateways.
+                </p>
+              </div>
 
-            <section className="legal-section">
-              <h2>How We Use Your Information</h2>
-              <p>
-                We use your email address exclusively to deliver license keys, send purchase confirmations, and respond to support requests. We do not send marketing emails unless you have explicitly opted in. Your payment information is handled entirely by Paddle and is never stored on our servers.
-              </p>
-            </section>
+              <div className="legal-section">
+                <h2>How We Use Your Information</h2>
+                <p>
+                  Your email address is used strictly to deliver license keys, send order
+                  confirmations, notify you of releases you opted into, and respond to
+                  support inquiries. We do not sell user data or run third-party ad
+                  trackers.
+                </p>
+              </div>
 
-            <section className="legal-section">
-              <h2>Payment Processing</h2>
-              <p>
-                All payments are processed by Paddle.com, a licensed payment provider. Modulifyr Virtual never sees or stores your credit card or payment details. Paddle's privacy policy governs their data handling practices. You can review Paddle&apos;s privacy policy at paddle.com/privacy.
-              </p>
-            </section>
+              <div className="legal-section">
+                <h2>Offline Software &amp; Telemetry</h2>
+                <p>
+                  Modullex desktop products are built local-first. Your business ledgers,
+                  API collections, and local markdown vaults stay on your own hardware and
+                  are never uploaded to Modulifyr servers unless you explicitly configure
+                  an encrypted sync service.
+                </p>
+              </div>
 
-            <section className="legal-section">
-              <h2>License Key Storage</h2>
-              <p>
-                License keys are generated using the Modulifyr Licensing Service and stored securely. Your license key is displayed on your account dashboard and sent to your email at the time of purchase. You are responsible for keeping your license key confidential.
-              </p>
-            </section>
+              <div className="legal-section">
+                <h2>Data Retention &amp; Your Rights</h2>
+                <p>
+                  Order records are retained for accounting compliance. You may request a
+                  copy, correction, or deletion of your personal contact details anytime by
+                  emailing <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a>.
+                </p>
+              </div>
 
-            <section className="legal-section">
-              <h2>Data Retention</h2>
-              <p>
-                Purchase records are retained for accounting purposes for a minimum of 7 years as required by applicable law. License keys remain active for the lifetime of the product unless a refund is issued. If a refund is processed, the associated license key is deactivated.
-              </p>
-            </section>
-
-            <section className="legal-section">
-              <h2>Your Rights</h2>
-              <p>
-                You have the right to request a copy of any personal data we hold about you, to request correction of inaccurate data, and to request deletion of your data where it is not required for legal or accounting compliance. To exercise these rights, contact us at hello@modulifyr.com with the subject line "Privacy Request".
-              </p>
-            </section>
-
-            <section className="legal-section">
-              <h2>Cookies</h2>
-              <p>
-                Our website uses minimal cookies necessary for the functioning of the shopping cart and session management. We do not use advertising or tracking cookies. The account lookup feature uses a session token stored in localStorage for your convenience.
-              </p>
-            </section>
-
-            <section className="legal-section">
-              <h2>Third-Party Services</h2>
-              <p>
-                We use the following third-party services: Paddle for payment processing, Supabase for order storage, and Vercel for website hosting. Each service&apos;s data handling is governed by their respective privacy policies.
-              </p>
-            </section>
-
-            <section className="legal-section">
-              <h2>Contact</h2>
-              <p>
-                For privacy-related questions or to submit a data request, email hello@modulifyr.com with the subject line "Privacy Request". We will respond within 30 days.
-              </p>
-            </section>
-
-            <div className="legal-meta" style={{ marginTop: '48px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
-              Effective: June 2026 · Modulifyr Virtual · A division of Modulifyr · Sole Proprietor: Rijan Mainali · Birtamode, Jhapa, Nepal
+              <div className="legal-meta">
+                Effective: June 2026 · Modullex · A division of Modulifyr · Birtamode, Jhapa, Nepal · Sole Proprietor: Rijan Mainali
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
+      </main>
       <Footer />
     </>
   )

@@ -4,8 +4,8 @@ import Footer from '@/components/Footer'
 import AccountDashboard from '@/components/AccountDashboard'
 
 export const metadata: Metadata = {
-  title: 'My Account — Modulifyr Virtual',
-  description: 'View your purchases, license keys, and downloads.',
+  title: 'License Portal',
+  description: 'Retrieve your Modullex software purchases, license keys, and installer details.',
   robots: { index: false, follow: false },
 }
 
@@ -13,7 +13,7 @@ export default function AccountPage() {
   return (
     <>
       <Nav />
-      <main style={{ paddingTop: '73px' }}>
+      <main>
         <AccountDashboard />
       </main>
       <Footer />

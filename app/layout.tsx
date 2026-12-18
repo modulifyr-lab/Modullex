@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Syne, DM_Sans, JetBrains_Mono } from 'next/font/google'
 import PaddleProvider from '@/components/PaddleProvider'
 import { ThemeProvider } from '@/components/ThemeProvider'
+import { BASE_URL } from '@/lib/data'
 import './globals.css'
 
 const syne = Syne({
@@ -14,32 +15,38 @@ const syne = Syne({
 const dmSans = DM_Sans({
   subsets: ['latin'],
   variable: '--font-dm-sans',
-  weight: ['300', '400', '500'],
+  weight: ['400', '500', '600'],
   display: 'swap',
 })
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-mono',
-  weight: ['400', '500'],
+  weight: ['400', '500', '600'],
   display: 'swap',
 })
 
 export const metadata: Metadata = {
-  title: 'Modulifyr · Virtual — Software, Off the Shelf',
+  title: {
+    default: 'Modullex — Software Off the Shelf by Modulifyr',
+    template: '%s | Modullex',
+  },
   description:
-    'Modulifyr Virtual is the consumer software arm of Modulifyr. Opinionated software products built internally and sold directly to end users.',
-  metadataBase: new URL('https://virtual.modulifyr.com'),
+    'Modullex is the commercial software division of Modulifyr. Ready-to-deploy tools built in-house with transparent licensing, direct ownership, and zero agency timelines.',
+  metadataBase: new URL(BASE_URL),
   openGraph: {
-    title: 'Modulifyr · Virtual',
-    description: 'Software, off the shelf.',
-    siteName: 'Modulifyr Virtual',
+    title: 'Modullex — Software Off the Shelf by Modulifyr',
+    description:
+      'Ready-to-deploy tools built in-house—transparent licensing, direct ownership, zero agency timelines.',
+    siteName: 'Modullex',
+    url: BASE_URL,
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Modulifyr · Virtual',
-    description: 'Software, off the shelf.',
+    title: 'Modullex — Software Off the Shelf by Modulifyr',
+    description:
+      'Ready-to-deploy tools built in-house—transparent licensing, direct ownership, zero agency timelines.',
   },
   robots: { index: true, follow: true },
 }
@@ -61,7 +68,12 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+        <ThemeProvider
+          attribute="data-theme"
+          defaultTheme="dark"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
           <PaddleProvider />
           {children}
         </ThemeProvider>

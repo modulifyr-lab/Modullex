@@ -1,167 +1,142 @@
 'use client'
 
 import { useState } from 'react'
-import type { Product } from '@/lib/types'
+import Link from 'next/link'
+import { Search } from 'lucide-react'
+import type { Platform, PricingModel, Product } from '@/lib/types'
 import { PRODUCTS, MODEL_COLORS } from '@/lib/data'
+import ProductPreview from '@/components/ProductPreview'
 
-type Filter = 'All' | Product['model']
-const FILTERS: Filter[] = ['All', 'Freemium', 'One-time', 'Subscription']
+type ModelFilter = 'All' | PricingModel
+type PlatformFilter = 'All' | Platform
 
-function formatPrice(product: Product): string {
-  const p = product.pricing
-  if (!p) return ''
-  if (product.model === 'One-time'    && p.oneTime)  return `$${p.oneTime}`
-  if (product.model === 'Subscription' && p.monthly) return `$${p.monthly}/mo`
-  if (product.model === 'Freemium')                  return 'Free'
-  return ''
-}
+const MODEL_FILTERS: ModelFilter[] = ['All', 'Freemium', 'One-time', 'Subscription']
+const PLATFORM_FILTERS: PlatformFilter[] = ['All', 'Desktop', 'Web', 'Mobile']
 
-async function openPaddleCheckout(priceId: string) {
-  // Dynamically import so Paddle.js is never bundled server-side
-  const { getPaddle } = await import('@/lib/paddle.client')
-  const paddle = await getPaddle()
-  paddle?.Checkout.open({
-    items: [{ priceId, quantity: 1 }],
-  })
-}
-
-function scrollToWaitlist(productCode: string) {
-  const el = document.getElementById('waitlist')
-  if (!el) return
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  el.dispatchEvent(
-    new CustomEvent('waitlist:focus', { detail: { productCode } })
-  )
-}
-
-function ModuleIcon({ accent }: { accent: string }) {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-      <rect x="1"  y="1"  width="8" height="8" stroke="#2a2a2a" strokeWidth="1.5" />
-      <rect x="11" y="1"  width="8" height="8" stroke="#2a2a2a" strokeWidth="1.5" />
-      <rect x="1"  y="11" width="8" height="8" stroke="#2a2a2a" strokeWidth="1.5" />
-      <rect x="11" y="11" width="8" height="8" stroke={accent}   strokeWidth="1.5" />
-    </svg>
-  )
+function statusLabel(status: Product['status']): string {
+  if (status === 'available') return 'Available'
+  if (status === 'beta') return 'Beta'
+  return 'Upcoming'
 }
 
 function ProductCard({ product }: { product: Product }) {
-  const [checkoutLoading, setCheckoutLoading] = useState(false)
-  const color    = MODEL_COLORS[product.model]
-  const isLive   = product.status === 'live'
-  const price    = formatPrice(product)
-  const hasFree  = product.pricing?.freeForever
-
-  async function handleBuy() {
-    if (!product.paddlePriceId) return
-    setCheckoutLoading(true)
-    try {
-      await openPaddleCheckout(product.paddlePriceId)
-    } finally {
-      setCheckoutLoading(false)
-    }
-  }
+  const color = MODEL_COLORS[product.pricingModel]
 
   return (
-    <div className={`pcard${isLive ? ' pcard--live' : ''}`}>
+    <article className="pcard">
+      <Link href={`/products/${product.slug}`} className="pcard-preview">
+        <div className="pcard-preview-inner">
+          <ProductPreview
+            src={product.previewImage}
+            alt={`${product.name} preview`}
+            variant={product.previewVariant}
+            codename={product.codename}
+            title={product.name}
+            accentColor={color}
+          />
+        </div>
 
-      {/* Top row: codename + status */}
-      <div className="card-row">
-        <span className="card-code">{product.codename}</span>
-        {isLive ? (
-          <span className="card-status card-status--live">
-            <span className="pulse-dot pulse-dot--green" />Live
-          </span>
-        ) : (
-          <span className="card-status">
-            <span className="pulse-dot" />In Development
-          </span>
-        )}
-      </div>
-
-      {/* Icon */}
-      <div className="card-icon">
-        <ModuleIcon accent={color} />
-      </div>
-
-      {/* Meta */}
-      <div className="card-cat">{product.category}</div>
-      <div className="card-name-text">
-        {isLive && product.name ? product.name : 'Unreleased'}
-      </div>
-      <div className="card-desc-text">{product.description}</div>
-
-      {/* Footer: model tag + action */}
-      <div className="card-foot">
-        <span
-          className="model-tag"
-          style={{ color, borderColor: `${color}4D`, background: `${color}0F` }}
-        >
-          {product.model}
+        <span className={`pcard-status pcard-status--${product.status}`}>
+          <span className="pulse-dot" aria-hidden="true" />
+          {statusLabel(product.status)}
         </span>
 
-        {isLive && product.paddlePriceId ? (
-          /* ── Live: price + Paddle checkout ── */
-          <div className="card-buy-group">
-            {hasFree && (
-              <span className="card-price-free">Free tier available</span>
-            )}
-            {price && <span className="card-price">{price}</span>}
-            <button
-              className="card-buy-btn"
-              onClick={handleBuy}
-              disabled={checkoutLoading}
-              type="button"
-            >
-              {checkoutLoading ? 'Loading…' : 'Buy now →'}
-            </button>
-          </div>
-        ) : isLive ? (
-          <span className="card-coming-soon">Coming soon</span>
-        ) : (
-          /* ── In development: estimated price + notify ── */
-          <div className="card-buy-group">
-            {price && (
-              <span className="card-price-preview">{price} est.</span>
-            )}
-            <button
-              className="notify-btn"
-              onClick={() => scrollToWaitlist(product.codename)}
-              type="button"
-              aria-label={`Get notified when ${product.codename} launches`}
-            >
-              Notify me →
-            </button>
-          </div>
-        )}
+        <div className="pcard-platforms">
+          {product.platforms.map((platform) => (
+            <span key={platform} className="pcard-platform-badge">
+              {platform}
+            </span>
+          ))}
+        </div>
+      </Link>
+
+      <div className="pcard-body">
+        <div className="pcard-meta-row">
+          <span className="card-cat">{product.category}</span>
+          <span className="card-code">
+            {product.codename} · {product.version}
+          </span>
+        </div>
+
+        <h3 className="card-name-text">
+          <Link href={`/products/${product.slug}`}>{product.name}</Link>
+        </h3>
+        <p className="card-desc-text">{product.description}</p>
       </div>
-    </div>
+
+      <div className="card-foot">
+        <div className="card-price-stack">
+          <span
+            className="model-tag"
+            style={{
+              color,
+              borderColor: `${color}4D`,
+              background: `${color}14`,
+            }}
+          >
+            {product.pricingModel}
+          </span>
+          <span className="card-price-val">{product.startingPrice}</span>
+        </div>
+
+        <div className="card-actions">
+          <Link href={`/demos?product=${product.slug}`} className="btn-ghost btn-sm">
+            Demo
+          </Link>
+          <Link href={`/products/${product.slug}`} className="btn-primary btn-sm">
+            View Details →
+          </Link>
+        </div>
+      </div>
+    </article>
   )
 }
 
 export default function ProductGrid() {
-  const [filter, setFilter] = useState<Filter>('All')
+  const [modelFilter, setModelFilter] = useState<ModelFilter>('All')
+  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('All')
+  const [query, setQuery] = useState('')
 
-  const visible =
-    filter === 'All' ? PRODUCTS : PRODUCTS.filter((p) => p.model === filter)
+  const normalizedQuery = query.trim().toLowerCase()
 
-  const colCount = Math.min(visible.length, 3)
+  const visible = PRODUCTS.filter((product) => {
+    const matchesModel =
+      modelFilter === 'All' || product.pricingModel === modelFilter
+    const matchesPlatform =
+      platformFilter === 'All' || product.platforms.includes(platformFilter)
+    const matchesQuery =
+      !normalizedQuery ||
+      product.name.toLowerCase().includes(normalizedQuery) ||
+      product.category.toLowerCase().includes(normalizedQuery) ||
+      product.description.toLowerCase().includes(normalizedQuery) ||
+      product.codename.toLowerCase().includes(normalizedQuery)
+
+    return matchesModel && matchesPlatform && matchesQuery
+  })
+
+  const gridClass =
+    visible.length === 1
+      ? 'card-grid card-grid--1'
+      : visible.length === 2
+        ? 'card-grid card-grid--2'
+        : 'card-grid card-grid--3'
 
   return (
-    <section className="products">
+    <section className="products" id="products">
       <div className="container">
         <div className="sec-header">
           <div>
-            <div className="section-tag">01 — Products</div>
-            <h2 className="section-title">What we&apos;re building</h2>
+            <div className="section-tag">01 — Catalog</div>
+            <h2 className="section-title">Software ready for deployment</h2>
           </div>
-          <div className="filters">
-            {FILTERS.map((f) => (
+
+          <div className="filters" role="group" aria-label="Filter by pricing model">
+            {MODEL_FILTERS.map((f) => (
               <button
                 key={f}
-                className={`filter-btn${filter === f ? ' active' : ''}`}
-                onClick={() => setFilter(f)}
                 type="button"
+                className={`filter-btn${modelFilter === f ? ' active' : ''}`}
+                onClick={() => setModelFilter(f)}
               >
                 {f}
               </button>
@@ -169,15 +144,55 @@ export default function ProductGrid() {
           </div>
         </div>
 
+        <div className="catalog-toolbar">
+          <div className="catalog-search-wrap">
+            <Search size={15} className="catalog-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="catalog-search"
+              placeholder="Search software..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search software catalog"
+            />
+          </div>
+
+          <div className="catalog-filter-groups">
+            <div className="filters" role="group" aria-label="Filter by platform">
+              {PLATFORM_FILTERS.map((platform) => (
+                <button
+                  key={platform}
+                  type="button"
+                  className={`filter-btn filter-btn--platform${platformFilter === platform ? ' active' : ''}`}
+                  onClick={() => setPlatformFilter(platform)}
+                >
+                  {platform}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         {visible.length === 0 ? (
-          <div className="empty-state">No {filter} products yet.</div>
+          <div className="empty-state">
+            No software matched your current filters.{' '}
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              style={{ marginLeft: '10px' }}
+              onClick={() => {
+                setModelFilter('All')
+                setPlatformFilter('All')
+                setQuery('')
+              }}
+            >
+              Reset Filters
+            </button>
+          </div>
         ) : (
-          <div
-            className="card-grid"
-            style={{ gridTemplateColumns: `repeat(${colCount}, 1fr)` }}
-          >
-            {visible.map((p) => (
-              <ProductCard key={p.id} product={p} />
+          <div className={gridClass}>
+            {visible.map((product) => (
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         )}

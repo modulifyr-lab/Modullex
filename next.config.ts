@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   trailingSlash: false,
 
   async headers() {
@@ -8,8 +9,6 @@ const nextConfig: NextConfig = {
       {
         source: '/(.*)',
         headers: [
-          // Prevent clickjacking
-          { key: 'X-Frame-Options',        value: 'DENY' },
           // Prevent MIME-type sniffing
           { key: 'X-Content-Type-Options',  value: 'nosniff' },
           // Force HTTPS, 1 year, include subdomains
@@ -31,7 +30,6 @@ const nextConfig: NextConfig = {
               "font-src 'self' https://fonts.gstatic.com",
               "img-src 'self' data:",
               "connect-src 'self'",
-              "frame-ancestors 'none'",
             ].join('; '),
           },
         ],

@@ -2,26 +2,28 @@
 
 import { useState, useEffect, useRef } from 'react'
 import type { ApiResponse, WaitlistPayload } from '@/lib/types'
+import { PRODUCTS } from '@/lib/data'
 
 type Status = 'idle' | 'loading' | 'success' | 'error'
 
 export default function WaitlistSection() {
-  const [status,        setStatus]       = useState<Status>('idle')
-  const [email,         setEmail]        = useState('')
-  const [inputError,    setInputError]   = useState(false)
-  const [errorMsg,      setErrorMsg]     = useState('')
-  const [fromProduct,   setFromProduct]  = useState<string | null>(null)
-  const [highlighted,   setHighlighted]  = useState(false)
+  const [status, setStatus] = useState<Status>('idle')
+  const [email, setEmail] = useState('')
+  const [selectedProduct, setSelectedProduct] = useState('')
+  const [inputError, setInputError] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+  const [highlighted, setHighlighted] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
 
-  // Listen for scroll-from-notify-me events dispatched by ProductGrid
   useEffect(() => {
     const el = sectionRef.current
     if (!el) return
 
     function handler(e: Event) {
       const detail = (e as CustomEvent<{ productCode: string }>).detail
-      setFromProduct(detail?.productCode ?? null)
+      if (detail?.productCode) {
+        setSelectedProduct(detail.productCode)
+      }
       setHighlighted(true)
       setTimeout(() => setHighlighted(false), 1800)
     }
@@ -31,11 +33,11 @@ export default function WaitlistSection() {
   }, [])
 
   function validate(value: string): boolean {
-    // More thorough than a simple includes('@') check
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
     const trimmed = email.trim().toLowerCase()
 
     if (!trimmed || !validate(trimmed)) {
@@ -49,7 +51,7 @@ export default function WaitlistSection() {
     setStatus('loading')
 
     const payload: WaitlistPayload = { email: trimmed }
-    if (fromProduct) payload.productCode = fromProduct
+    if (selectedProduct) payload.productCode = selectedProduct
 
     try {
       const res = await fetch('/api/waitlist', {
@@ -66,8 +68,8 @@ export default function WaitlistSection() {
       }
 
       if (data.success) {
-        setEmail('')          // clear the input
-        setFromProduct(null)
+        setEmail('')
+        setSelectedProduct('')
         setStatus('success')
       } else {
         setErrorMsg(data.message || 'Something went wrong. Try again.')
@@ -79,21 +81,6 @@ export default function WaitlistSection() {
     }
   }
 
-  function handleKey(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      handleSubmit()
-    }
-  }
-
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setEmail(e.target.value)
-    if (inputError) {
-      setInputError(false)
-      setErrorMsg('')
-    }
-  }
-
   return (
     <section
       ref={sectionRef}
@@ -101,64 +88,88 @@ export default function WaitlistSection() {
       id="waitlist"
     >
       <div className="container">
-        <div className="waitlist-inner">
-          <div className="wl-left">
-            <div className="section-tag">03 — Waitlist</div>
+        <div className="waitlist-card">
+          <div>
+            <div className="section-tag">04 — Release Alerts</div>
             <h2 className="wl-headline">
               Be first.<br />
               <span>Not just early.</span>
             </h2>
             <p className="wl-body">
-              Virtual products are released when they&apos;re ready — not on a marketing
-              calendar. One email on first release. No newsletters, no drip campaigns.
+              Modullex ships new software and major version milestones when engineering
+              quality is locked—not on a marketing calendar. Receive one clean notice
+              when your selected release goes live.
             </p>
           </div>
 
-          <div className="wl-right">
+          <div>
             {status === 'success' ? (
               <div className="wl-success">
                 <p>
                   // Registered.<br />
-                  You&apos;ll be notified when the first product ships.<br />
-                  Nothing else from us until then.
+                  You&apos;ll receive a single notification when the selected release
+                  ships. No spam, no drip campaigns.
                 </p>
               </div>
             ) : (
-              <div className="wl-form">
-                {fromProduct && (
-                  <p className="wl-product-context">
-                    // Interested in {fromProduct}
-                  </p>
-                )}
+              <form className="wl-form" onSubmit={handleSubmit} noValidate>
+                <label className="wl-label" htmlFor="wl-product-select">
+                  Product Interest (Optional)
+                </label>
+                <select
+                  id="wl-product-select"
+                  className="wl-select"
+                  value={selectedProduct}
+                  onChange={(e) => setSelectedProduct(e.target.value)}
+                  disabled={status === 'loading'}
+                >
+                  <option value="">All Modullex Releases</option>
+                  {PRODUCTS.map((p) => (
+                    <option key={p.id} value={p.codename}>
+                      {p.name} ({p.codename})
+                    </option>
+                  ))}
+                </select>
+
+                <label className="wl-label" htmlFor="wl-email-input">
+                  Email Address
+                </label>
                 <input
+                  id="wl-email-input"
                   className={`wl-input${inputError ? ' error' : ''}`}
                   type="email"
-                  placeholder="your@email.com"
+                  placeholder="you@company.com"
                   value={email}
-                  onChange={handleChange}
-                  onKeyDown={handleKey}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (inputError) {
+                      setInputError(false)
+                      setErrorMsg('')
+                    }
+                  }}
                   disabled={status === 'loading'}
                   autoComplete="email"
-                  aria-label="Email address"
                   aria-invalid={inputError}
                 />
+
                 <button
-                  className="wl-btn"
-                  onClick={handleSubmit}
+                  className="btn-primary btn-block"
                   disabled={status === 'loading'}
-                  type="button"
+                  type="submit"
                 >
-                  {status === 'loading' ? 'Submitting...' : 'Join the Waitlist'}
+                  {status === 'loading' ? 'Submitting...' : 'Notify Me on Release →'}
                 </button>
+
                 {errorMsg && (
                   <p className="wl-error-msg" role="alert">
                     {errorMsg}
                   </p>
                 )}
+
                 <p className="wl-note">
-                  // One email on launch. No account required. No marketing.
+                  // Release alerts only. No account required. Unsubscribe anytime.
                 </p>
-              </div>
+              </form>
             )}
           </div>
         </div>
