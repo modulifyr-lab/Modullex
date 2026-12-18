@@ -8,7 +8,6 @@ import { useState, useEffect } from 'react'
 
 const NAV_LINKS = [
   { href: '/products', label: 'Products' },
-  { href: '/demos', label: 'Demos' },
   { href: '/#models', label: 'Pricing' },
   { href: 'https://modulifyr.com', label: 'Modulifyr', external: true },
   { href: '/contact', label: 'Contact' },

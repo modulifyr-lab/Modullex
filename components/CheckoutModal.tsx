@@ -255,14 +255,26 @@ export default function CheckoutModal({
             </div>
 
             <div className="modal-success-actions">
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={triggerInstallerBundle}
-              >
-                <Download size={14} />
-                Download Installer Package
-              </button>
+              {product.downloads[0]?.downloadUrl ? (
+                <a
+                  href={product.downloads[0].downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary"
+                >
+                  <Download size={14} />
+                  Download {product.downloads[0].os}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={triggerInstallerBundle}
+                >
+                  <Download size={14} />
+                  Download Installer Package
+                </button>
+              )}
               <Link
                 href={`/account?email=${encodeURIComponent(issuedOrder.customerEmail)}`}
                 className="btn-ghost"

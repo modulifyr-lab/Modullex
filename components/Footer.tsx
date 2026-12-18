@@ -23,7 +23,7 @@ export default function Footer() {
             <div className="ft-col-title">Storefront</div>
             <div className="ft-col-links">
               <Link href="/products" className="ft-link">Products</Link>
-              <Link href="/demos" className="ft-link">Interactive Demos</Link>
+              <Link href="/#models" className="ft-link">Licensing &amp; Pricing</Link>
               <Link href="/account" className="ft-link">License Portal</Link>
             </div>
           </div>

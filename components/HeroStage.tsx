@@ -2,15 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { PRODUCTS, MODEL_COLORS } from '@/lib/data'
+import { PRODUCTS } from '@/lib/data'
 import ProductPreview from '@/components/ProductPreview'
 
 export default function HeroStage() {
-  const showcaseProducts = PRODUCTS.slice(0, 4)
-  const [activeSlug, setActiveSlug] = useState(showcaseProducts[0].slug)
+  const [activeSlug, setActiveSlug] = useState(PRODUCTS[0].slug)
 
   const current =
-    showcaseProducts.find((p) => p.slug === activeSlug) ?? showcaseProducts[0]
+    PRODUCTS.find((p) => p.slug === activeSlug) ?? PRODUCTS[0]
 
   return (
     <div className="hero-right">
@@ -23,8 +22,8 @@ export default function HeroStage() {
             <span className="window-dot window-dot--green" />
           </div>
 
-          <div className="stage-tabs" role="tablist" aria-label="Software previews">
-            {showcaseProducts.map((item) => (
+          <div className="stage-tabs" role="tablist" aria-label="Modullex products">
+            {PRODUCTS.map((item) => (
               <button
                 key={item.slug}
                 type="button"
@@ -42,12 +41,10 @@ export default function HeroStage() {
         <div className="stage-preview-frame">
           <ProductPreview
             src={current.previewImage}
-            alt={`${current.name} interface preview`}
+            alt={`${current.name} preview`}
             variant={current.previewVariant}
             codename={current.codename}
             title={current.name}
-            accentColor={MODEL_COLORS[current.pricingModel]}
-            interactive
           />
         </div>
 
@@ -68,7 +65,7 @@ export default function HeroStage() {
           </div>
 
           <Link href={`/products/${current.slug}`} className="stage-inspect-link">
-            Inspect Software →
+            Inspect Product →
           </Link>
         </div>
       </div>

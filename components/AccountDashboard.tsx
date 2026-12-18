@@ -160,14 +160,26 @@ function OrderCard({ order }: { order: Order }) {
                   >
                     {copiedSha === dl.fileName ? 'SHA Copied' : 'Copy SHA-256'}
                   </button>
-                  <button
-                    type="button"
-                    className="btn-primary btn-sm"
-                    onClick={() => downloadInstallerManifest(dl)}
-                  >
-                    <Download size={13} />
-                    Download
-                  </button>
+                  {dl.downloadUrl ? (
+                    <a
+                      href={dl.downloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-primary btn-sm"
+                    >
+                      <Download size={13} />
+                      Download
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={() => downloadInstallerManifest(dl)}
+                    >
+                      <Download size={13} />
+                      Download
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

@@ -2,12 +2,13 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { Download, ArrowUpRight } from 'lucide-react'
 import type { Product } from '@/lib/types'
 import { MODEL_COLORS } from '@/lib/data'
 import ProductPreview from '@/components/ProductPreview'
 import CheckoutModal from '@/components/CheckoutModal'
 
-type DetailTab = 'overview' | 'specs' | 'faq'
+type DetailTab = 'overview' | 'specs' | 'downloads' | 'faq'
 
 const PAYMENT_RAILS = ['eSewa', 'Khalti', 'Fonepay', 'ConnectIPS', 'Card (USD)']
 
@@ -72,7 +73,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               <p className="detail-tagline">{product.tagline}</p>
             </div>
 
-            {/* Interactive Gallery */}
+            {/* Screenshot / Preview Gallery */}
             <div className="gallery-main">
               <ProductPreview
                 src={activeGallery.src}
@@ -80,8 +81,6 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 variant={activeGallery.variant}
                 codename={product.codename}
                 title={activeGallery.label}
-                accentColor={color}
-                interactive
               />
             </div>
 
@@ -100,7 +99,6 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                       variant={img.variant}
                       codename={product.codename}
                       title={img.label}
-                      accentColor={color}
                     />
                   </div>
                   <span className="gallery-thumb-label">{img.label}</span>
@@ -141,6 +139,15 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               <button
                 type="button"
                 role="tab"
+                aria-selected={activeTab === 'downloads'}
+                className={`detail-tab${activeTab === 'downloads' ? ' detail-tab--active' : ''}`}
+                onClick={() => setActiveTab('downloads')}
+              >
+                Installers &amp; Changelog
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={activeTab === 'faq'}
                 className={`detail-tab${activeTab === 'faq' ? ' detail-tab--active' : ''}`}
                 onClick={() => setActiveTab('faq')}
@@ -169,12 +176,15 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <Link
-                      href={`/demos?product=${product.slug}`}
+                    <a
+                      href={product.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="btn-ghost btn-sm"
                     >
-                      Launch Interactive Walkthrough →
-                    </Link>
+                      GitHub Releases &amp; Docs
+                      <ArrowUpRight size={13} aria-hidden="true" />
+                    </a>
                     <Link href="/account" className="btn-ghost btn-sm">
                       Already Purchased? Open Portal
                     </Link>
@@ -190,6 +200,51 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                       <span className="spec-val">{spec.value}</span>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {activeTab === 'downloads' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div className="portal-download-list">
+                    {product.downloads.map((dl) => (
+                      <div key={dl.fileName} className="portal-download-row">
+                        <div>
+                          <div className="portal-dl-os">
+                            {dl.os} ·{' '}
+                            <span style={{ color: 'var(--text-muted)' }}>{dl.size}</span>
+                          </div>
+                          <div className="portal-dl-file">{dl.fileName}</div>
+                        </div>
+                        {dl.downloadUrl && (
+                          <a
+                            href={dl.downloadUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-ghost btn-sm"
+                          >
+                            <Download size={13} />
+                            Release Asset ↗
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="portal-changelog" style={{ marginTop: 0 }}>
+                    {product.changelog.map((entry) => (
+                      <div key={entry.version} className="portal-changelog-entry">
+                        <div className="portal-changelog-head">
+                          <strong>{entry.version}</strong>
+                          <span>{entry.date}</span>
+                        </div>
+                        <ul className="portal-changelog-notes">
+                          {entry.notes.map((note) => (
+                            <li key={note}>{note}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

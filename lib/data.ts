@@ -12,601 +12,379 @@ export const MODEL_COLORS: Record<PricingModel, string> = {
 export const PRODUCTS: Product[] = [
   {
     id: '1',
-    slug: 'koshi-ledger',
+    slug: 'the-planning-bord',
     codename: 'MLX-01',
-    name: 'Koshi Ledger',
-    tagline: 'Offline-first desktop invoicing, VAT billing, and stock ledger built for teams.',
+    name: 'The Planning Bord (ApexTek ERP)',
+    tagline:
+      'Strictly desktop enterprise ERP—Finance, Inventory, BOM, Gantt Projects, CRM, and HR running locally.',
     description:
-      'Fast local-first accounting, thermal receipt printing, and BS/AD fiscal reporting with zero cloud lock-in.',
+      'Enterprise-grade desktop ERP for product, service, and hybrid organizations with an embedded local Express engine, General Ledger, BOM trees, Gantt scheduling, and RBAC.',
     longDescription:
-      'Koshi Ledger is engineered for retail shops, distributors, and independent studios that refuse to depend on sluggish browser tabs. All invoices, inventory movements, and party ledgers live locally in an encrypted SQLite vault with optional end-to-end encrypted sync across machines.',
-    category: 'Business & Finance',
+      'The Planning Bord (ApexTek ERP) is a strictly desktop enterprise resource planning system built on Electron, React 19, TypeScript, and an embedded local Express loopback service (127.0.0.1). Designed around the Sleek Obsidian Glass and Crisp Daylight themes, it unifies Executive BI, Inventory & Bill of Materials, Purchase & Sales Orders, Double-Entry General Ledger, Gantt Project Scheduling, 14-day Resource Planning, CRM Kanban Pipelines, and Role-Based Access Control in one local-first Windows application.',
+    category: 'Enterprise ERP',
     status: 'available',
     pricingModel: 'One-time',
-    startingPrice: '$49',
+    startingPrice: '$149',
     platforms: ['Desktop'],
-    version: 'v2.4.1',
-    previewVariant: 'analytics',
+    version: 'v1.4.0',
+    repoUrl: 'https://github.com/modulifyr-lab/The-Planning-Bord',
+    previewVariant: 'erp',
     galleryImages: [
-      { label: 'Daily Ledger & Cashflow', variant: 'analytics' },
-      { label: 'Quick POS & Invoice Entry', variant: 'workspace' },
-      { label: 'Sync & Backup Console', variant: 'sync' },
+      { label: 'Executive BI & Financial Trends', variant: 'erp' },
+      { label: 'General Ledger & Balanced Journal Grid', variant: 'erp' },
+      { label: 'Projects Gantt & Resource Capacity', variant: 'erp' },
     ],
     highlights: [
       {
-        title: '100% Offline Capable',
+        title: 'Finance & General Ledger',
         description:
-          'Create bills, scan barcodes, and reconcile stock even when the internet drops.',
+          'Expandable Chart of Accounts, balanced debit/credit journal entries, Invoices & Credit Notes, aging buckets, and offline A4 PDF/CSV exports.',
       },
       {
-        title: 'BS + AD Dual Calendar',
+        title: 'Inventory, BOM & Supply Chain',
         description:
-          'Native Bikram Sambat and Gregorian date switching with automatic fiscal-year rollovers.',
+          '30-day velocity tracking, Quick Stock Adjust (Ctrl/Cmd+K), multi-level Bill of Materials cost rollups, supplier scorecards, and PO receipt replenishment.',
       },
       {
-        title: 'Instant Thermal & A4 PDF',
+        title: 'Projects, Gantt & CRM Pipeline',
         description:
-          'Print 80mm POS receipts or clean branded PDF invoices in a single keystroke.',
+          'Interactive Gantt timelines with task dependencies and critical-path alerts, 14-day staff utilization grid, Quote-to-Sales-Order flow, and drag-and-drop CRM Kanban.',
       },
       {
-        title: 'Encrypted Local Vault',
+        title: 'HR, RBAC & Desktop Auto-Updater',
         description:
-          'Your financial records remain on your hardware with one-click USB or cloud snapshots.',
+          'CEO, Manager, Finance, and Employee permission matrix, leave & expense approvals, live local SSE activity stream, and built-in GitHub Releases updater.',
       },
     ],
     tiers: [
       {
-        id: 'koshi-solo',
-        name: 'Single Seat License',
-        price: '$49',
-        nprPrice: 'NPR 6,500',
-        billingLabel: 'One-time payment · Own permanently',
-        badge: 'Most Popular',
-        description: 'Full desktop application for 1 business location and up to 2 machines.',
+        id: 'tpb-single',
+        name: 'Single License',
+        price: '$149',
+        nprPrice: 'NPR 19,800',
+        billingLabel: 'One-time payment · 1 Workstation',
+        description:
+          'Complete ApexTek ERP desktop suite for solo founders or single-workstation operations.',
         features: [
-          'Permanent offline license key',
-          'Unlimited invoices, parties & SKUs',
-          'All v2.x feature & security updates',
-          'Email & WhatsApp onboarding support',
+          'Windows NSIS (.exe) & MSI installers',
+          'Product-Only, Service-Only, or Hybrid mode',
+          'Full Finance, Inventory, BOM & Projects modules',
+          'All v1.x updates via in-app desktop updater',
         ],
-        ctaLabel: 'Buy Solo License',
+        ctaLabel: 'Buy Single License',
       },
       {
-        id: 'koshi-team',
-        name: 'Multi-Counter Pack',
-        price: '$119',
-        nprPrice: 'NPR 15,800',
-        billingLabel: 'One-time payment · Up to 5 machines',
-        description: 'Multi-terminal LAN sync and role permissions for growing storefronts.',
+        id: 'tpb-professional',
+        name: 'Professional License',
+        price: '$299',
+        nprPrice: 'NPR 39,500',
+        billingLabel: 'One-time payment · Up to 5 Workstations',
+        badge: 'Most Popular',
+        description:
+          'Built for growing teams needing multi-role RBAC, approval workflows, and onboarding.',
         features: [
-          '5 machine activations included',
-          'Real-time local network counter sync',
-          'Priority custom invoice template setup',
-          'Dedicated migration assistance',
+          '5 workstation activations included',
+          'Full RBAC matrix (CEO, Manager, Finance, Employee)',
+          'Leave, expense & PO/SO approval chains',
+          'Guided setup & seed CSV import support',
         ],
-        ctaLabel: 'Buy Team Pack',
+        ctaLabel: 'Buy Professional License',
+      },
+      {
+        id: 'tpb-enterprise',
+        name: 'Enterprise License',
+        price: '$599',
+        nprPrice: 'NPR 79,500',
+        billingLabel: 'One-time payment · Organization-wide',
+        description:
+          'Organization deployment with custom A4 PDF legal templates, SLA tuning, and priority support.',
+        features: [
+          'Unlimited internal workstations',
+          'Custom A4 invoice, quote & PO branding',
+          'Dedicated Modulifyr deployment & migration help',
+          'Priority engineering support channel',
+        ],
+        ctaLabel: 'Buy Enterprise License',
       },
     ],
     specs: [
-      { label: 'Supported OS', value: 'Windows 10/11 (x64), macOS 13+ (Universal), Linux (AppImage)' },
-      { label: 'Storage Engine', value: 'Embedded SQLite WAL with AES-256 export' },
-      { label: 'Memory Footprint', value: '~85 MB idle · Native binary' },
-      { label: 'Printers', value: 'ESC/POS 58mm/80mm thermal & standard A4/A5' },
-      { label: 'License Activation', value: 'Offline-verified key · No monthly check-in' },
+      { label: 'Runtime Architecture', value: 'Electron Desktop + Embedded Express 5 Loopback (127.0.0.1)' },
+      { label: 'Supported OS', value: 'Windows 10 / 11 (x64 NSIS .exe & .msi)' },
+      { label: 'Frontend Stack', value: 'React 19, TypeScript, Recharts, jsPDF + AutoTable' },
+      { label: 'Themes & Shortcuts', value: 'Obsidian Dark & Crisp Daylight · Ctrl/Cmd+K Command Palette' },
+      { label: 'License Tiers', value: 'Single · Professional · Enterprise (in-app setup wizard)' },
     ],
     faq: [
       {
-        question: 'Does Koshi Ledger require an active internet connection?',
+        question: 'Does The Planning Bord require an external cloud database?',
         answer:
-          'No. After one-time key activation (or offline activation file), every billing, inventory, and reporting feature runs completely offline.',
+          'No. It runs strictly as a desktop application with an embedded local backend and workspace store on your Windows machine, requiring zero external server hosting.',
       },
       {
-        question: 'Can I pay via eSewa, Khalti, or Fonepay?',
+        question: 'Can we switch between Product, Service, or Hybrid business modes?',
         answer:
-          'Yes. Nepalese businesses can settle in NPR via eSewa, Khalti, Fonepay, or ConnectIPS, and international buyers can pay in USD via card.',
-      },
-    ],
-    demoSummary:
-      'Step through a live POS invoice flow, BS/AD fiscal switch, and automated stock deduction inside Koshi Ledger.',
-    demoSteps: [
-      {
-        title: '01 · Instant Ledger Overview',
-        caption: 'Monitor daily cashflow, receivables, and low-stock alerts in one distraction-free view.',
-        variant: 'analytics',
-      },
-      {
-        title: '02 · Keyboard-First Billing',
-        caption: 'Create VAT-compliant invoices in under 4 seconds with barcode scan and shortcut keys.',
-        variant: 'workspace',
-      },
-      {
-        title: '03 · Automated Encrypted Sync',
-        caption: 'Mirror counter backups across LAN or encrypted cloud buckets without third-party lock-in.',
-        variant: 'sync',
+          'Yes. During the first-run Setup Wizard (or under Settings -> Maintenance), you can configure Product-Only, Service-Only, or Both Product & Service modes.',
       },
     ],
     downloads: [
       {
-        os: 'Windows (x64)',
-        fileName: 'KoshiLedger-Setup-2.4.1.exe',
-        size: '64.2 MB',
-        sha256: '8f4c1a9e7b2d44e1098c5b6a12d93c4f7a8b1234',
+        os: 'Windows x64 (NSIS Setup)',
+        fileName: 'The.Planning.Bord_1.4.0_x64-setup.exe',
+        size: '45.0 MB',
+        sha256: 'release-1.40-win-x64-setup',
+        downloadUrl:
+          'https://github.com/modulifyr-lab/The-Planning-Bord/releases/download/1.40/The.Planning.Bord_1.4.0_x64-setup.exe',
       },
       {
-        os: 'macOS (Universal)',
-        fileName: 'KoshiLedger-2.4.1-universal.dmg',
-        size: '71.8 MB',
-        sha256: '3d91b7c2e41f88a25610bc77e45f1289a01c4567',
-      },
-      {
-        os: 'Linux (AppImage)',
-        fileName: 'KoshiLedger-2.4.1-x86_64.AppImage',
-        size: '68.5 MB',
-        sha256: '5a77e012b49d33f1c884a2019f66de31b2209876',
+        os: 'Windows x64 (MSI Installer)',
+        fileName: 'The.Planning.Bord_1.4.0_x64_en-US.msi',
+        size: '61.8 MB',
+        sha256: 'release-1.40-win-x64-msi',
+        downloadUrl:
+          'https://github.com/modulifyr-lab/The-Planning-Bord/releases/download/1.40/The.Planning.Bord_1.4.0_x64_en-US.msi',
       },
     ],
     changelog: [
       {
-        version: 'v2.4.1',
-        date: '2026-11-18',
+        version: 'v1.4.0',
+        date: '2026-03-01',
         notes: [
-          'Added BS 2083/84 fiscal year rollover presets and VAT annex export.',
-          'Improved 80mm thermal printer cut-delay compatibility on Epson TM-T82.',
-          'Reduced cold startup time on Windows 11 by 28%.',
+          'Introduced jsPDF service for exporting formatted A4 Quotes and Sales Orders.',
+          'Added leave request and expense management features with HR/Finance approval workflows.',
+          'Enabled Quote-to-Sales-Order conversion with automatic General Ledger posting.',
+          'Extended invoice and payment models with client linking and overdue aging reports.',
         ],
       },
       {
-        version: 'v2.3.0',
-        date: '2026-09-04',
+        version: 'v1.3.0',
+        date: '2026-02-23',
         notes: [
-          'Introduced encrypted LAN multi-counter synchronization.',
-          'Added barcode batch import via CSV.',
+          'Added approval chain integration for SalesOrder and PurchaseOrder creation.',
+          'Added purchase and sales return functionality with inventory adjustments.',
+          'Added global search keyboard shortcuts, workflows, and scheduled tasks.',
+        ],
+      },
+      {
+        version: 'v1.2.0',
+        date: '2026-02-13',
+        notes: [
+          'Added project timeline management with phases and milestones.',
+          'Added FinanceOverview API endpoint and dark theme support across modules.',
         ],
       },
     ],
-    downloadFileName: 'KoshiLedger-Setup-2.4.1.exe',
-    maxActivations: 2,
+    downloadFileName: 'The.Planning.Bord_1.4.0_x64-setup.exe',
+    maxActivations: 5,
   },
   {
     id: '2',
-    slug: 'tracepane',
+    slug: 'stockbill',
     codename: 'MLX-02',
-    name: 'TracePane',
-    tagline: 'Keyboard-driven HTTP, WebSocket, and webhook workbench for developers.',
+    name: 'StockBill',
+    tagline:
+      'Offline-first desktop stock-keeping, POS billing, Customer Khata, and Net Profit manager for shops.',
     description:
-      'Zero-telemetry API inspector with local Git-friendly collections, diffing, and deterministic mock replay.',
+      'Local SQLite shop POS and inventory manager with batch/expiry tracking, barcode sticker sheets, split Cash/QR/Credit tenders, Customer Khata aging, and automated backups.',
     longDescription:
-      'TracePane strips away account walls and bloated cloud workspaces. Store collections as plain YAML files right inside your repository, inspect live webhook payloads, and benchmark endpoints natively at 120fps.',
-    category: 'Developer Tools',
+      'StockBill is an offline-first desktop stock-keeping and billing manager engineered for retail shops and distributors. Built on Electron, React, and a local SQLite database (`better-sqlite3`) with strict Owner vs. Desk Clerk role permissions, it handles fast POS sales with parked carts, split Cash/QR/Credit payments, VAT & Credit Notes, Cash Shift Z-Reports, 80mm thermal & A4 PDF receipts, Customer Khata aging statements, Supplier invoice settlements, Operating Expenses, and verified one-click SQLite backup & restore.',
+    category: 'Inventory & POS Billing',
     status: 'available',
-    pricingModel: 'Freemium',
-    startingPrice: 'Free',
-    platforms: ['Desktop', 'Web'],
-    version: 'v1.8.0',
-    previewVariant: 'terminal',
-    galleryImages: [
-      { label: 'Request & Diff Inspector', variant: 'terminal' },
-      { label: 'Collection Runner', variant: 'workspace' },
-      { label: 'Webhook Tunnel View', variant: 'sync' },
-    ],
-    highlights: [
-      {
-        title: 'Plain-Text Git Collections',
-        description:
-          'Commit API suites alongside your codebase—zero proprietary cloud sync required.',
-      },
-      {
-        title: 'Local Webhook Catcher',
-        description:
-          'Inspect Paddle, Stripe, or custom webhook signatures locally with instant replay.',
-      },
-      {
-        title: 'Sub-10ms Cold Start',
-        description:
-          'Lightweight runtime built for speed so you never wait on a workspace spinner.',
-      },
-      {
-        title: 'Response Schema Diffs',
-        description:
-          'Spot breaking JSON field changes between staging and production immediately.',
-      },
-    ],
-    tiers: [
-      {
-        id: 'tracepane-core',
-        name: 'Community Core',
-        price: '$0',
-        nprPrice: 'Free Forever',
-        billingLabel: 'Freemium · No account required',
-        description: 'Unlimited local requests, YAML collections, and JSON/GraphQL inspection.',
-        features: [
-          'Unlimited local workspaces & environments',
-          'REST, GraphQL & WebSocket client',
-          'cURL & OpenAPI 3.1 import/export',
-          'Zero telemetry or forced login',
-        ],
-        ctaLabel: 'Download Free Core',
-      },
-      {
-        id: 'tracepane-pro',
-        name: 'Pro Workbench',
-        price: '$29',
-        nprPrice: 'NPR 3,850',
-        billingLabel: 'One-time upgrade · Permanent Pro unlock',
-        badge: 'Developer Choice',
-        description: 'Unlocks automated load bursts, response diffing, and local webhook replay.',
-        features: [
-          'Side-by-side response & header diffing',
-          'CI CLI runner for GitHub Actions',
-          'Encrypted secret vault sharing',
-          '3 machine activations included',
-        ],
-        ctaLabel: 'Unlock Pro ($29)',
-      },
-    ],
-    specs: [
-      { label: 'Supported Platforms', value: 'macOS, Windows, Linux + Browser Companion' },
-      { label: 'Protocols', value: 'HTTP/1.1, HTTP/2, HTTP/3, WS, SSE, gRPC (beta)' },
-      { label: 'Collection Format', value: 'Open YAML (.tracepane.yaml) + OpenAPI 3.1' },
-      { label: 'CLI Compatibility', value: 'Linux x64 / arm64, macOS, Windows PowerShell' },
-      { label: 'Telemetry', value: 'Zero outbound analytics' },
-    ],
-    faq: [
-      {
-        question: 'Is the free tier time-limited?',
-        answer:
-          'Never. Community Core is free permanently with unlimited collections and no account requirement.',
-      },
-      {
-        question: 'Can my team share Pro collections via Git?',
-        answer:
-          'Yes. Every workspace serializes cleanly to diff-friendly YAML files with optional encrypted environment overlays.',
-      },
-    ],
-    demoSummary:
-      'Explore TracePane’s split request/response diffing, YAML collection browser, and instant webhook replay.',
-    demoSteps: [
-      {
-        title: '01 · Split Diff & Payload View',
-        caption: 'Compare live production responses against local snapshots with syntax-highlighted diffs.',
-        variant: 'terminal',
-      },
-      {
-        title: '02 · Repository-Native Suites',
-        caption: 'Edit requests directly as plain YAML files and run them from both GUI and CLI.',
-        variant: 'workspace',
-      },
-      {
-        title: '03 · Webhook Signature Replay',
-        caption: 'Capture signed webhook payloads and re-fire them against localhost:3000 in one click.',
-        variant: 'sync',
-      },
-    ],
-    downloads: [
-      {
-        os: 'macOS (Universal)',
-        fileName: 'TracePane-1.8.0-universal.dmg',
-        size: '42.4 MB',
-        sha256: '1b90e3f28a45c7d0e1123a8b90c44d2e77fa1023',
-      },
-      {
-        os: 'Windows (x64)',
-        fileName: 'TracePane-Setup-1.8.0.exe',
-        size: '39.8 MB',
-        sha256: '7c22d1a08f3b5519e4a1c82b039d4471a20e8891',
-      },
-      {
-        os: 'Linux (CLI + AppImage)',
-        fileName: 'TracePane-1.8.0-x86_64.AppImage',
-        size: '41.1 MB',
-        sha256: '4e61c9d83b2a7701f3e59d2a18bc7041f99a3210',
-      },
-    ],
-    changelog: [
-      {
-        version: 'v1.8.0',
-        date: '2026-12-02',
-        notes: [
-          'Added one-click Paddle & Stripe HMAC webhook signature verification.',
-          'Introduced split JSON schema diff highlights between environments.',
-        ],
-      },
-      {
-        version: 'v1.7.2',
-        date: '2026-10-14',
-        notes: [
-          'Added OpenAPI 3.1 YAML import with automatic environment variable extraction.',
-        ],
-      },
-    ],
-    downloadFileName: 'TracePane-1.8.0-universal.dmg',
-    maxActivations: 3,
-  },
-  {
-    id: '3',
-    slug: 'pulsegrid-ops',
-    codename: 'MLX-03',
-    name: 'PulseGrid Ops',
-    tagline: 'Unified uptime, SSL, and cron heartbeat monitoring for lean engineering teams.',
-    description:
-      'Multi-region endpoint checks, instant Discord/Email alerts, and clean public status pages without per-seat inflation.',
-    longDescription:
-      'PulseGrid Ops monitors your APIs, background workers, and TLS certificates across 6 global regions. Designed with predictable flat-tier pricing so adding teammates or new client endpoints never triggers surprise invoices.',
-    category: 'Infrastructure',
-    status: 'beta',
-    pricingModel: 'Subscription',
-    startingPrice: '$12/mo',
-    platforms: ['Web', 'Mobile'],
-    version: 'v0.9.4-beta',
-    previewVariant: 'sync',
-    galleryImages: [
-      { label: 'Multi-Region Latency Matrix', variant: 'sync' },
-      { label: 'Incident Timeline & Alerts', variant: 'analytics' },
-      { label: 'Public Status Page Builder', variant: 'workspace' },
-    ],
-    highlights: [
-      {
-        title: '30-Second Probe Intervals',
-        description:
-          'Detect degraded API latency or 5xx spikes before your customers notice.',
-      },
-      {
-        title: 'Cron & Queue Heartbeats',
-        description:
-          'Get alerted the moment a scheduled backup or billing job fails to check in.',
-      },
-      {
-        title: 'Branded Status Pages',
-        description:
-          'Publish fast dark/light incident boards on your own custom domain.',
-      },
-      {
-        title: 'Flat Team Pricing',
-        description:
-          'Invite up to 10 operators on every plan with zero per-seat surcharges.',
-      },
-    ],
-    tiers: [
-      {
-        id: 'pulse-starter',
-        name: 'Studio Plan',
-        price: '$12/mo',
-        nprPrice: 'NPR 1,600/mo',
-        billingLabel: 'Monthly or $115/yr · Cancel anytime',
-        badge: 'Early Beta Access',
-        description: '25 monitors, 1-minute checks, SSL alerts, and 2 custom status pages.',
-        features: [
-          '25 HTTP/TCP/Heartbeat monitors',
-          'Email, Slack, Discord & Webhook alerts',
-          '2 custom-domain status pages',
-          'Up to 10 team members included',
-        ],
-        ctaLabel: 'Activate Studio Beta',
-      },
-      {
-        id: 'pulse-scale',
-        name: 'Scale Cluster',
-        price: '$29/mo',
-        nprPrice: 'NPR 3,850/mo',
-        billingLabel: 'Monthly or $280/yr · Priority SLA',
-        description: '120 monitors, 30-second probes, and 365-day latency retention.',
-        features: [
-          '120 monitors across 6 regions',
-          '30-second check frequency',
-          '365-day p95/p99 latency archive',
-          'Dedicated onboarding via Modulifyr',
-        ],
-        ctaLabel: 'Activate Scale Beta',
-      },
-    ],
-    specs: [
-      { label: 'Probe Regions', value: 'Singapore, Mumbai, Frankfurt, Virginia, Tokyo, Sydney' },
-      { label: 'Check Types', value: 'HTTP(S) JSON assert, TCP port, DNS, SSL expiry, Cron ping' },
-      { label: 'Alert Channels', value: 'SMTP, Slack, Discord, Telegram, Signed Webhooks' },
-      { label: 'Mobile Access', value: 'Responsive PWA + iOS/Android push alerts' },
-      { label: 'Data Retention', value: '90 days (Studio) · 365 days (Scale)' },
-    ],
-    faq: [
-      {
-        question: 'Why is PulseGrid Ops subscription-based instead of one-time?',
-        answer:
-          'Continuous 24/7 distributed probing, alert delivery, and status-page hosting require ongoing multi-region server infrastructure.',
-      },
-      {
-        question: 'When does PulseGrid Ops leave Beta?',
-        answer:
-          'General availability is scheduled following our multi-region heartbeat stress audit. Beta operators keep their locked launch rate.',
-      },
-    ],
-    demoSummary:
-      'Preview live probe latency graphs, cron heartbeat checks, and automatic incident status publishing.',
-    demoSteps: [
-      {
-        title: '01 · Global Probe Matrix',
-        caption: 'Track p50/p95 response times across 6 regions with instant outage confirmation.',
-        variant: 'sync',
-      },
-      {
-        title: '02 · Alert Routing & Digests',
-        caption: 'Route critical SSL or cron failures straight to Slack, Discord, or email.',
-        variant: 'analytics',
-      },
-      {
-        title: '03 · Zero-Bloat Status Page',
-        caption: 'Keep users informed on your own domain with dark/light theme parity.',
-        variant: 'workspace',
-      },
-    ],
-    downloads: [
-      {
-        os: 'Web Cloud Console',
-        fileName: 'PulseGrid-Agent-CLI-0.9.4.tar.gz',
-        size: '12.1 MB',
-        sha256: '2f88c1a7e490d11b3c44e920a18b773c44d19012',
-      },
-    ],
-    changelog: [
-      {
-        version: 'v0.9.4-beta',
-        date: '2026-12-10',
-        notes: [
-          'Added Mumbai and Singapore probe clusters with sub-40ms South Asia checks.',
-          'Added signed webhook payloads for PagerDuty and Discord threads.',
-        ],
-      },
-    ],
-    maxActivations: 10,
-  },
-  {
-    id: '4',
-    slug: 'fieldnote-sync',
-    codename: 'MLX-04',
-    name: 'FieldNote',
-    tagline: 'Structured markdown workspace and SOP library for technical teams.',
-    description:
-      'Fast offline notes, release checklists, and client runbooks with instant Cmd+K search across desktop and mobile.',
-    longDescription:
-      'FieldNote pairs the speed of plain Markdown files with structured checklists, version snapshots, and clean read-only client shares—without turning your notes into a slow database.',
-    category: 'Productivity',
-    status: 'upcoming',
     pricingModel: 'One-time',
-    startingPrice: '$24',
-    platforms: ['Desktop', 'Mobile'],
-    version: 'v0.7.0-alpha',
-    previewVariant: 'workspace',
+    startingPrice: '$39',
+    platforms: ['Desktop'],
+    version: 'v0.10.2',
+    repoUrl:
+      'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system',
+    previewImage: '/screenshots/stockbill/dashboard.png',
+    previewVariant: 'stockbill',
     galleryImages: [
-      { label: 'Focus Markdown Editor', variant: 'workspace' },
-      { label: 'Command Palette Search', variant: 'terminal' },
-      { label: 'Encrypted Vault Sync', variant: 'sync' },
+      {
+        label: 'Owner Dashboard & Restock Alerts',
+        src: '/screenshots/stockbill/dashboard.png',
+        variant: 'stockbill',
+      },
+      {
+        label: 'POS Sales, Split Tenders & Receipts',
+        src: '/screenshots/stockbill/sales.png',
+        variant: 'stockbill',
+      },
+      {
+        label: 'Inventory, Batch/Expiry & Barcodes',
+        src: '/screenshots/stockbill/inventory.png',
+        variant: 'stockbill',
+      },
+      {
+        label: 'Suppliers & Payable Settlement',
+        src: '/screenshots/stockbill/suppliers.png',
+        variant: 'stockbill',
+      },
+      {
+        label: 'Profit, Expenses & Stock Reports',
+        src: '/screenshots/stockbill/reports.png',
+        variant: 'stockbill',
+      },
     ],
     highlights: [
       {
-        title: 'Instant Cmd+K Index',
+        title: 'POS Sales, Returns & Cash Shifts',
         description:
-          'Search 10,000+ local markdown runbooks and code snippets in under 15 milliseconds.',
+          'Scan or pick items, park & resume carts locally, split Cash/QR/Credit tenders, process Credit Notes, and print 80mm thermal receipts, A4 PDFs, or Z-Reports.',
       },
       {
-        title: 'Executable Checklists',
+        title: 'Batch/Expiry & Barcode Sheets',
         description:
-          'Turn deployment runbooks into repeatable step-by-step release sessions.',
+          'Track cost, price, reorder levels, batch numbers, and expiry dates with CSV import, SQLite stock adjustments, and printable A4 SVG barcode sticker sheets.',
       },
       {
-        title: 'Mobile Companion',
+        title: 'Customer Khata & Supplier Ledger',
         description:
-          'Capture quick voice or text notes on the go and sync straight to your vault.',
+          'Track customer credit receivables across 0-15d, 16-30d, and 30+d aging buckets, print date-range A4 Account Statements, and settle oldest unpaid supplier invoices first.',
       },
       {
-        title: 'Zero Vendor Lock-in',
+        title: 'Owner vs Desk Clerk RBAC & Backups',
         description:
-          'Every document stays standard Markdown (.md) in folders you own.',
+          'Protect profit margins, supplier dues, and operating expenses behind Owner permissions with an immutable audit log and one-click verified SQLite backup & restore.',
       },
     ],
     tiers: [
       {
-        id: 'fieldnote-early',
-        name: 'Early Access Reservation',
-        price: '$24',
-        nprPrice: 'NPR 3,200 (est.)',
-        billingLabel: 'One-time payment · Early-bird reservation',
-        badge: 'Upcoming Release',
-        description: 'Reserve launch access and lock in early-bird one-time pricing.',
+        id: 'stockbill-shop',
+        name: 'Shop Single-Terminal',
+        price: '$39',
+        nprPrice: 'NPR 5,200',
+        billingLabel: 'One-time payment · 1 Shop / 2 Machines',
+        badge: 'Most Popular',
+        description:
+          'Full offline desktop StockBill license for Windows, macOS, or Linux.',
         features: [
-          'Desktop + Mobile companion license',
-          'Local folder & Git sync engine',
-          'Encrypted peer-to-peer vault sync',
-          'Priority alpha build access',
+          'Windows (.exe), macOS (.dmg) & Linux (.AppImage)',
+          'Unlimited products, sales, Khata & supplier ledgers',
+          '80mm thermal, A4 PDF & barcode sticker printing',
+          'Automated SQLite backup & GitHub Releases auto-updater',
         ],
-        ctaLabel: 'Reserve Early Access',
+        ctaLabel: 'Buy Shop License',
+      },
+      {
+        id: 'stockbill-multi',
+        name: 'Multi-Branch / Setup Pack',
+        price: '$89',
+        nprPrice: 'NPR 11,800',
+        billingLabel: 'One-time payment · Up to 5 Terminals',
+        description:
+          'For multi-counter retail shops with guided CSV catalog import and printer setup.',
+        features: [
+          'Up to 5 shop terminal activations',
+          'Owner + Desk Clerk staff accounts & audit log',
+          'Guided thermal printer & barcode sheet setup',
+          'Priority onboarding via WhatsApp & Email',
+        ],
+        ctaLabel: 'Buy Multi-Terminal Pack',
       },
     ],
     specs: [
-      { label: 'Target Platforms', value: 'macOS, Windows, Linux, iOS, Android' },
-      { label: 'File Format', value: '100% standard CommonMark + Frontmatter' },
-      { label: 'Search Engine', value: 'Local Tantivy full-text index' },
-      { label: 'Sync Option', value: 'iCloud, Syncthing, Git, or Modullex Relay' },
+      { label: 'Supported OS', value: 'Windows x64 (.exe), macOS Apple Silicon (.dmg), Linux (.AppImage)' },
+      { label: 'Database Engine', value: 'Local SQLite (better-sqlite3) with prepared statements & WAL backup' },
+      { label: 'Security & Roles', value: 'Context-isolated Electron sandbox, bcrypt hashes, Owner vs Desk Clerk RBAC' },
+      { label: 'Printing Support', value: 'A4 PDF invoices, 80mm thermal receipts, Z-Reports, A4 SVG barcode sheets' },
+      { label: 'Updates', value: 'Built-in GitHub Releases auto-updater' },
     ],
     faq: [
       {
-        question: 'When will FieldNote ship?',
+        question: 'Does StockBill work without internet at my shop counter?',
         answer:
-          'FieldNote is currently in internal dogfooding. Join the waitlist or reserve early access to receive notification on first release.',
+          'Yes. StockBill stores everything in a local SQLite database on your computer and requires zero internet connection for billing, inventory, Khata, or printing.',
       },
       {
-        question: 'Will my notes be trapped in a proprietary database?',
+        question: 'Can my cashier see my purchase cost or net profit?',
         answer:
-          'No. FieldNote reads and writes plain .md files directly on disk.',
-      },
-    ],
-    demoSummary:
-      'Walk through FieldNote’s distraction-free editor, Cmd+K switcher, and structured SOP checklist runner.',
-    demoSteps: [
-      {
-        title: '01 · Pure Markdown Canvas',
-        caption: 'Write documentation and technical specs with crisp typography and zero toolbar clutter.',
-        variant: 'workspace',
-      },
-      {
-        title: '02 · Sub-15ms Command Search',
-        caption: 'Jump to any heading, tag, or code snippet from anywhere using Cmd+K.',
-        variant: 'terminal',
-      },
-      {
-        title: '03 · Cross-Device Vault Sync',
-        caption: 'Keep desktop and mobile vaults aligned over end-to-end encrypted relay.',
-        variant: 'sync',
+          'No. Desk Clerk accounts can bill customers and check selling prices/stock quantities, while cost prices, profit margins, supplier dues, and operating expenses are restricted to the Owner role.',
       },
     ],
     downloads: [
       {
-        os: 'Alpha Preview (macOS / Win)',
-        fileName: 'FieldNote-0.7.0-alpha-preview.zip',
-        size: '28.4 MB',
-        sha256: '9c11a2e40b55712f8831a04d22e91f55a60b1122',
+        os: 'Windows x64 (NSIS Setup)',
+        fileName: 'StockBill-0.10.2-win-x64.exe',
+        size: '89.5 MB',
+        sha256: 'release-v0.10.2-win-x64',
+        downloadUrl:
+          'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system/releases/download/v0.10.2/StockBill-0.10.2-win-x64.exe',
+      },
+      {
+        os: 'macOS Apple Silicon (DMG)',
+        fileName: 'StockBill-0.10.2-mac-arm64.dmg',
+        size: '107.3 MB',
+        sha256: 'release-v0.10.2-mac-arm64',
+        downloadUrl:
+          'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system/releases/download/v0.10.2/StockBill-0.10.2-mac-arm64.dmg',
+      },
+      {
+        os: 'Linux x86_64 (AppImage)',
+        fileName: 'StockBill-0.10.2-linux-x86_64.AppImage',
+        size: '116.8 MB',
+        sha256: 'release-v0.10.2-linux-x86_64',
+        downloadUrl:
+          'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system/releases/download/v0.10.2/StockBill-0.10.2-linux-x86_64.AppImage',
       },
     ],
     changelog: [
       {
-        version: 'v0.7.0-alpha',
-        date: '2026-12-05',
+        version: 'v0.10.2',
+        date: '2026-12-14',
         notes: [
-          'Internal alpha release with Tantivy full-text index and interactive SOP checklists.',
+          'Maintenance and release stability update across Windows, macOS, and Linux installers.',
+          'Includes full Khata aging buckets, split Cash/QR/Credit tenders, and Cash Shift Z-Reports.',
+        ],
+      },
+      {
+        version: 'v0.10.1',
+        date: '2026-12-12',
+        notes: [
+          'Updated packaged auto-updater metadata and verified SQLite backup/restore checks.',
+        ],
+      },
+      {
+        version: 'v0.10.0',
+        date: '2026-12-11',
+        notes: [
+          'Added Cash Shifts & Z-Reports, Operating Expenses ledger, Credit Notes, and Staff Activity Audit Log.',
         ],
       },
     ],
-    maxActivations: 3,
+    downloadFileName: 'StockBill-0.10.2-win-x64.exe',
+    maxActivations: 2,
   },
 ]
 
 export const GENERAL_FAQS: ProductFaq[] = [
   {
-    question: 'How does Modullex licensing work—one-time vs subscription?',
+    question: 'What software does Modullex currently sell?',
     answer:
-      'Software that runs locally on your machine (like Koshi Ledger and TracePane Pro) is sold as a permanent one-time license with no recurring fees. Products requiring continuous multi-region cloud servers (like PulseGrid Ops) use transparent flat-rate subscriptions.',
+      'Modullex currently distributes two desktop products built in-house: The Planning Bord (ApexTek ERP) for organizations and StockBill for retail shop inventory, POS billing, and Customer Khata.',
   },
   {
-    question: 'What is included when I buy a one-time license?',
+    question: 'Do The Planning Bord and StockBill run offline?',
     answer:
-      'You receive a permanent license key delivered immediately by email and accessible in your Portal, plus all minor and security updates for that major version and the stated number of machine activations.',
+      'Yes. Both applications are packaged as standalone Electron desktop apps with local storage (embedded local Express loopback in The Planning Bord and local SQLite in StockBill), so daily operations never depend on internet uptime.',
+  },
+  {
+    question: 'Which operating systems are supported?',
+    answer:
+      'The Planning Bord ships for Windows x64 (.exe and .msi). StockBill ships for Windows x64 (.exe), macOS Apple Silicon (.dmg), and Linux x86_64 (.AppImage).',
   },
   {
     question: 'Which local and global payment methods are supported?',
     answer:
-      'We support Nepalese local payment rails—eSewa, Khalti, Fonepay, and ConnectIPS—in NPR as well as international Visa, Mastercard, and Paddle checkout in USD.',
+      'Nepalese buyers can pay in NPR via eSewa, Khalti, Fonepay, or ConnectIPS, and international buyers can pay in USD via Visa, Mastercard, or Paddle.',
   },
   {
-    question: 'Do your desktop products work offline?',
+    question: 'How do software updates and refunds work?',
     answer:
-      'Yes. Desktop-first tools are designed to run completely offline after initial activation, keeping your data on your own hardware without forced cloud subscriptions.',
+      'Both apps include built-in GitHub Releases auto-updaters. Purchases include a 48-hour refund window if the software does not fit your workflow—email hello@modulifyr.com with your order ID.',
   },
   {
-    question: 'What is your refund policy?',
+    question: 'Can Modulifyr help install or migrate our existing catalog?',
     answer:
-      'We offer a 48-hour refund window from purchase time if the software does not match your workflow or environment. Simply email hello@modulifyr.com with your order reference.',
-  },
-  {
-    question: 'Can Modulifyr help install or customize software for our organization?',
-    answer:
-      'Yes. While Modullex products work right out of the box, Modulifyr offers optional guided installation, invoice template customization, and team onboarding via our Contact page.',
+      'Yes. Both apps support CSV data imports, and Modulifyr provides optional guided installation, barcode/thermal printer setup, and team onboarding via our Contact page.',
   },
 ]
 

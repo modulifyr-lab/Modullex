@@ -22,27 +22,27 @@ export default function Hero() {
 
             <p className="hero-body">
               Modullex is the commercial software division of Modulifyr. Ready-to-deploy
-              tools built in-house—transparent licensing, direct ownership, zero agency
-              timelines.
+              desktop software built in-house—transparent licensing, direct ownership,
+              and zero agency timelines.
             </p>
 
             <div className="hero-ctas">
               <Link href="/products" className="btn-primary">
                 Explore Products →
               </Link>
-              <Link href="/demos" className="btn-ghost">
-                View Interactive Demos
+              <Link href="/account" className="btn-ghost">
+                License Portal
               </Link>
             </div>
 
             <div className="hero-trust-grid">
               <div className="trust-cell">
-                <div className="trust-title">Direct</div>
-                <div className="trust-sub">Ownership &amp; Licensing</div>
+                <div className="trust-title">Offline-First</div>
+                <div className="trust-sub">Local SQLite &amp; Loopback</div>
               </div>
               <div className="trust-cell">
-                <div className="trust-title">Cross-Platform</div>
-                <div className="trust-sub">Desktop · Web · Mobile</div>
+                <div className="trust-title">Desktop Ready</div>
+                <div className="trust-sub">Windows · macOS · Linux</div>
               </div>
               <div className="trust-cell">
                 <div className="trust-title">NPR + USD</div>

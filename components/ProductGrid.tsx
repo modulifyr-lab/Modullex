@@ -3,15 +3,12 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
-import type { Platform, PricingModel, Product } from '@/lib/types'
+import type { Product } from '@/lib/types'
 import { PRODUCTS, MODEL_COLORS } from '@/lib/data'
 import ProductPreview from '@/components/ProductPreview'
 
-type ModelFilter = 'All' | PricingModel
-type PlatformFilter = 'All' | Platform
-
-const MODEL_FILTERS: ModelFilter[] = ['All', 'Freemium', 'One-time', 'Subscription']
-const PLATFORM_FILTERS: PlatformFilter[] = ['All', 'Desktop', 'Web', 'Mobile']
+const CATEGORY_FILTERS = ['All', 'Enterprise ERP', 'Inventory & POS Billing'] as const
+type CategoryFilter = (typeof CATEGORY_FILTERS)[number]
 
 function statusLabel(status: Product['status']): string {
   if (status === 'available') return 'Available'
@@ -32,7 +29,6 @@ function ProductCard({ product }: { product: Product }) {
             variant={product.previewVariant}
             codename={product.codename}
             title={product.name}
-            accentColor={color}
           />
         </div>
 
@@ -47,15 +43,14 @@ function ProductCard({ product }: { product: Product }) {
               {platform}
             </span>
           ))}
+          <span className="pcard-platform-badge">{product.version}</span>
         </div>
       </Link>
 
       <div className="pcard-body">
         <div className="pcard-meta-row">
           <span className="card-cat">{product.category}</span>
-          <span className="card-code">
-            {product.codename} · {product.version}
-          </span>
+          <span className="card-code">{product.codename}</span>
         </div>
 
         <h3 className="card-name-text">
@@ -76,13 +71,10 @@ function ProductCard({ product }: { product: Product }) {
           >
             {product.pricingModel}
           </span>
-          <span className="card-price-val">{product.startingPrice}</span>
+          <span className="card-price-val">From {product.startingPrice}</span>
         </div>
 
         <div className="card-actions">
-          <Link href={`/demos?product=${product.slug}`} className="btn-ghost btn-sm">
-            Demo
-          </Link>
           <Link href={`/products/${product.slug}`} className="btn-primary btn-sm">
             View Details →
           </Link>
@@ -93,17 +85,14 @@ function ProductCard({ product }: { product: Product }) {
 }
 
 export default function ProductGrid() {
-  const [modelFilter, setModelFilter] = useState<ModelFilter>('All')
-  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>('All')
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('All')
   const [query, setQuery] = useState('')
 
   const normalizedQuery = query.trim().toLowerCase()
 
   const visible = PRODUCTS.filter((product) => {
-    const matchesModel =
-      modelFilter === 'All' || product.pricingModel === modelFilter
-    const matchesPlatform =
-      platformFilter === 'All' || product.platforms.includes(platformFilter)
+    const matchesCategory =
+      categoryFilter === 'All' || product.category === categoryFilter
     const matchesQuery =
       !normalizedQuery ||
       product.name.toLowerCase().includes(normalizedQuery) ||
@@ -111,7 +100,7 @@ export default function ProductGrid() {
       product.description.toLowerCase().includes(normalizedQuery) ||
       product.codename.toLowerCase().includes(normalizedQuery)
 
-    return matchesModel && matchesPlatform && matchesQuery
+    return matchesCategory && matchesQuery
   })
 
   const gridClass =
@@ -130,15 +119,15 @@ export default function ProductGrid() {
             <h2 className="section-title">Software ready for deployment</h2>
           </div>
 
-          <div className="filters" role="group" aria-label="Filter by pricing model">
-            {MODEL_FILTERS.map((f) => (
+          <div className="filters" role="group" aria-label="Filter by product category">
+            {CATEGORY_FILTERS.map((cat) => (
               <button
-                key={f}
+                key={cat}
                 type="button"
-                className={`filter-btn${modelFilter === f ? ' active' : ''}`}
-                onClick={() => setModelFilter(f)}
+                className={`filter-btn${categoryFilter === cat ? ' active' : ''}`}
+                onClick={() => setCategoryFilter(cat)}
               >
-                {f}
+                {cat}
               </button>
             ))}
           </div>
@@ -150,7 +139,7 @@ export default function ProductGrid() {
             <input
               type="search"
               className="catalog-search"
-              placeholder="Search software..."
+              placeholder="Search ERP, POS, billing, inventory..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search software catalog"
@@ -158,31 +147,27 @@ export default function ProductGrid() {
           </div>
 
           <div className="catalog-filter-groups">
-            <div className="filters" role="group" aria-label="Filter by platform">
-              {PLATFORM_FILTERS.map((platform) => (
-                <button
-                  key={platform}
-                  type="button"
-                  className={`filter-btn filter-btn--platform${platformFilter === platform ? ' active' : ''}`}
-                  onClick={() => setPlatformFilter(platform)}
-                >
-                  {platform}
-                </button>
-              ))}
-            </div>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Showing {visible.length} of {PRODUCTS.length} desktop releases
+            </span>
           </div>
         </div>
 
         {visible.length === 0 ? (
           <div className="empty-state">
-            No software matched your current filters.{' '}
+            No software matched your search.{' '}
             <button
               type="button"
               className="btn-ghost btn-sm"
               style={{ marginLeft: '10px' }}
               onClick={() => {
-                setModelFilter('All')
-                setPlatformFilter('All')
+                setCategoryFilter('All')
                 setQuery('')
               }}
             >

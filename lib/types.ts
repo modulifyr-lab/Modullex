@@ -5,7 +5,7 @@
 export type Platform = 'Desktop' | 'Web' | 'Mobile'
 export type PricingModel = 'Freemium' | 'One-time' | 'Subscription'
 export type ProductStatus = 'available' | 'beta' | 'upcoming'
-export type PreviewVariant = 'workspace' | 'terminal' | 'analytics' | 'sync'
+export type PreviewVariant = 'erp' | 'stockbill'
 
 export interface ProductTier {
   id: string
@@ -30,17 +30,12 @@ export interface ProductFaq {
   answer: string
 }
 
-export interface DemoStep {
-  title: string
-  caption: string
-  variant: PreviewVariant
-}
-
 export interface ProductDownload {
   os: string
   fileName: string
   size: string
   sha256: string
+  downloadUrl?: string
 }
 
 export interface ProductChangelogEntry {
@@ -63,6 +58,7 @@ export interface Product {
   startingPrice: string
   platforms: Platform[]
   version: string
+  repoUrl: string
   previewImage?: string
   previewVariant: PreviewVariant
   galleryImages: {
@@ -77,9 +73,6 @@ export interface Product {
   tiers: ProductTier[]
   specs: ProductSpec[]
   faq: ProductFaq[]
-  demoSummary: string
-  demoVideoUrl?: string
-  demoSteps: DemoStep[]
   downloads: ProductDownload[]
   changelog: ProductChangelogEntry[]
   paddlePriceId?: string
