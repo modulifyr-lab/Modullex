@@ -23,6 +23,7 @@ type DetailTab = 'overview' | 'specs' | 'downloads' | 'faq'
 interface ProductDetailClientProps {
   product: Product
   initialRelease: ProductReleaseInfo | null
+  initialDatabaseConfigured: boolean
   initialFoundingEnabled: boolean
   initialFoundingRemaining: number
   initialNprGateways: NprGatewayConfig[]
@@ -34,6 +35,7 @@ interface ProductDetailClientProps {
 export default function ProductDetailClient({
   product,
   initialRelease,
+  initialDatabaseConfigured,
   initialFoundingEnabled,
   initialFoundingRemaining,
   initialNprGateways,
@@ -55,6 +57,7 @@ export default function ProductDetailClient({
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const [releaseInfo, setReleaseInfo] = useState<ProductReleaseInfo | null>(initialRelease)
+  const [databaseConfigured, setDatabaseConfigured] = useState(initialDatabaseConfigured)
   const [foundingEnabled, setFoundingEnabled] = useState(initialFoundingEnabled)
   const [foundingRemaining, setFoundingRemaining] = useState(initialFoundingRemaining)
   const [nprGateways, setNprGateways] = useState(initialNprGateways)
@@ -66,9 +69,18 @@ export default function ProductDetailClient({
   useEffect(() => {
     let active = true
     fetch('/api/pricing')
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.status === 503 ? { __unavailable: true } : res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return
+        if (data.__unavailable) {
+          setDatabaseConfigured(false)
+          setFoundingEnabled(false)
+          setFoundingRemaining(0)
+          return
+        }
+        if (typeof data.databaseConfigured === 'boolean') {
+          setDatabaseConfigured(data.databaseConfigured)
+        }
         setFoundingEnabled(Boolean(data.foundingEnabled))
         setFoundingRemaining(Number(data.foundingRemaining ?? 0))
         if (Array.isArray(data.nprGateways)) setNprGateways(data.nprGateways)
@@ -115,7 +127,16 @@ export default function ProductDetailClient({
   const billingSuffix = formatBillingSuffix(selectedPlan.model, billingInterval)
   const paddleKey = `${product.slug}:${selectedPlan.planCode}:${billingInterval}`
   const paddlePriceId = paddlePrices[paddleKey] ?? null
-  const buyDisabled = currency === 'USD' && !(paddleConfigured && paddlePriceId)
+  const buyDisabled =
+    !databaseConfigured || (currency === 'USD' && !(paddleConfigured && paddlePriceId))
+  const buyLabel = !databaseConfigured
+    ? 'Orders opening soon'
+    : buyDisabled
+      ? 'Coming soon'
+      : `Buy (${formatMoney(
+          currency === 'USD' ? activeAmountUsd : activeAmountNpr,
+          currency
+        )} ${billingSuffix})`
 
   const availableGallery = product.galleryImages.filter(
     (img) => !failedSrcs.includes(img.src)
@@ -496,7 +517,11 @@ export default function ProductDetailClient({
               </div>
             )}
 
-            {product.slug === 'stockbill' && foundingEnabled && foundingRemaining > 0 && currency === 'NPR' && (
+            {databaseConfigured &&
+              product.slug === 'stockbill' &&
+              foundingEnabled &&
+              foundingRemaining > 0 &&
+              currency === 'NPR' && (
               <div
                 style={{
                   padding: '10px 12px',
@@ -586,14 +611,11 @@ export default function ProductDetailClient({
                 type="button"
                 className="btn-ghost btn-block"
                 disabled={buyDisabled}
-                onClick={() => setDrawerOpen(true)}
+                onClick={() => {
+                  if (!buyDisabled) setDrawerOpen(true)
+                }}
               >
-                {buyDisabled
-                  ? 'Coming soon'
-                  : `Buy (${formatMoney(
-                      currency === 'USD' ? activeAmountUsd : activeAmountNpr,
-                      currency
-                    )} ${billingSuffix})`}
+                {buyLabel}
               </button>
             </div>
 

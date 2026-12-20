@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────
-// Modullex — Database Layer (Supabase Service Role + Dev-Only In-Memory Store)
-// • Production REFUSES to operate if SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing.
-// • In-memory fallback is strictly allowed ONLY when NODE_ENV === 'development' (or test via explicit injection).
+// Modullex — Database Layer (Supabase Service Role + Test Store Injection)
+// • Missing or invalid database settings never crash server startup or marketing pages.
+// • Database-dependent routes return HTTP 503 and log missing setting NAMES once per minute.
+// • In-memory store is ONLY used when explicitly injected by tests via __setStoreForTesting.
 // • Zero seeded demo orders or fake license keys anywhere.
 // • Never stores plaintext license keys.
 // ─────────────────────────────────────────────
@@ -9,14 +10,12 @@
 import crypto from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import {
-  assertProductionDbConfig,
   getMissingDatabaseEnvVars,
   getSupabaseServiceRoleKey,
   getSupabaseUrl,
-  isProductionMode,
 } from './config'
 import type { BillingInterval, BillingModel, PlanCode, ProductSlug } from './pricing'
-import { normalizePaymentReference } from './security'
+import { logError, normalizePaymentReference } from './security'
 import type { CurrencyCode, OrderRecord, OrderStatus, PaymentMethod } from './types'
 
 export interface CreateOrderInput {
@@ -691,36 +690,77 @@ function createSupabaseStore(client: SupabaseClient): StoreAdapter {
   }
 }
 
+export class DatabaseNotConfiguredError extends Error {
+  public readonly missing: string[]
+
+  constructor(missing: string[]) {
+    super('Database is not configured.')
+    this.name = 'DatabaseNotConfiguredError'
+    this.missing = missing
+  }
+}
+
+const DB_MISSING_LOG_INTERVAL_MS = 60_000
+let lastMissingDbLogAt = 0
+
+export function __resetDbMissingLogTimerForTesting(): void {
+  lastMissingDbLogAt = 0
+}
+
+/**
+ * Logs only the NAMES (never values) of missing/invalid database settings at most once per minute.
+ */
+export function logMissingDatabaseConfigOnce(missing: string[]): void {
+  const now = Date.now()
+  if (lastMissingDbLogAt !== 0 && now - lastMissingDbLogAt < DB_MISSING_LOG_INTERVAL_MS) {
+    return
+  }
+  lastMissingDbLogAt = now
+  logError('database.not_configured', { missing: missing.join(', ') })
+}
+
 let cachedStore: StoreAdapter | null = null
-let devMemoryStore: StoreAdapter | null = null
+let cachedStoreKey: string | null = null
 let injectedStoreForTests: StoreAdapter | null = null
 
 export function __setStoreForTesting(store: StoreAdapter | null): void {
   injectedStoreForTests = store
 }
 
+export function getDatabaseConfigurationError(): string[] {
+  if (injectedStoreForTests) return []
+  return getMissingDatabaseEnvVars()
+}
+
+export function isDatabaseAvailable(): boolean {
+  return getDatabaseConfigurationError().length === 0
+}
+
 export function getStore(): StoreAdapter {
   if (injectedStoreForTests) return injectedStoreForTests
 
   const missing = getMissingDatabaseEnvVars()
-  if (missing.length === 0) {
-    if (!cachedStore) {
-      const client = createClient(getSupabaseUrl(), getSupabaseServiceRoleKey(), {
+  if (missing.length > 0) {
+    logMissingDatabaseConfigOnce(missing)
+    throw new DatabaseNotConfiguredError(missing)
+  }
+
+  const url = getSupabaseUrl()
+  const key = getSupabaseServiceRoleKey()
+  const fingerprint = `${url}\0${key}`
+
+  if (!cachedStore || cachedStoreKey !== fingerprint) {
+    try {
+      const client = createClient(url, key, {
         auth: { persistSession: false, autoRefreshToken: false },
       })
       cachedStore = createSupabaseStore(client)
+      cachedStoreKey = fingerprint
+    } catch {
+      logMissingDatabaseConfigOnce(['SUPABASE_URL'])
+      throw new DatabaseNotConfiguredError(['SUPABASE_URL'])
     }
-    return cachedStore
   }
 
-  // Production MUST fail loudly if database env vars are missing
-  if (isProductionMode()) {
-    assertProductionDbConfig()
-  }
-
-  // Development/test only fallback (never seeded with fake orders or keys)
-  if (!devMemoryStore) {
-    devMemoryStore = createInMemoryStore()
-  }
-  return devMemoryStore
+  return cachedStore
 }

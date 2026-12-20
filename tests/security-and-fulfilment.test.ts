@@ -5,18 +5,25 @@ import { POST as checkoutPost } from '@/app/api/checkout/route'
 import { POST as paddleWebhookPost } from '@/app/api/webhooks/paddle/route'
 import { POST as requestCodePost } from '@/app/api/auth/request-code/route'
 import { POST as verifyCodePost } from '@/app/api/auth/verify-code/route'
+import { GET as authSessionGet } from '@/app/api/auth/session/route'
+import { POST as authLogoutPost } from '@/app/api/auth/logout/route'
 import { GET as adminListGet } from '@/app/api/admin/orders/route'
 import { POST as adminApprovePost } from '@/app/api/admin/orders/[id]/approve/route'
 import { POST as adminRejectPost } from '@/app/api/admin/orders/[id]/reject/route'
 import { GET as accountOrdersGet } from '@/app/api/account/orders/route'
 import { POST as accountReissuePost } from '@/app/api/account/reissue/route'
+import { POST as waitlistPost } from '@/app/api/waitlist/route'
+import { POST as contactPost } from '@/app/api/contact/route'
+import { GET as pricingGet } from '@/app/api/pricing/route'
+import { GET as healthGet } from '@/app/api/health/route'
+import { register as registerInstrumentation } from '@/instrumentation'
 import {
+  __resetDbMissingLogTimerForTesting,
   __setStoreForTesting,
   createInMemoryStore,
   type StoreAdapter,
 } from '@/lib/db'
 import { __setEmailSenderForTesting, type EmailMessage } from '@/lib/email'
-import { assertProductionDbConfig } from '@/lib/config'
 import { verifyPaddleSignature } from '@/lib/security'
 import {
   ACCOUNT_COOKIE_NAME,
@@ -578,20 +585,128 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
     expect(limited.status).toBe(429)
   })
 
-  it('10. Production startup refuses to proceed without DB config (names only, never values)', () => {
-    vi.stubEnv('NODE_ENV', 'production')
-    delete process.env.SUPABASE_URL
-    delete process.env.NEXT_PUBLIC_SUPABASE_URL
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'super-secret-value-should-never-appear'
+  it('10. Missing or invalid DB config never throws at startup, logs names once/min, returns 503 on DB routes, and reports /api/health', async () => {
+    __setStoreForTesting(null)
+    __resetDbMissingLogTimerForTesting()
 
-    let thrown = ''
-    try {
-      assertProductionDbConfig()
-    } catch (err) {
-      thrown = err instanceof Error ? err.message : ''
+    // Clear all relevant configuration env vars
+    for (const key of [
+      'SUPABASE_URL',
+      'NEXT_PUBLIC_SUPABASE_URL',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'AUTH_SECRET',
+      'SMTP_HOST',
+      'SMTP_USER',
+      'SMTP_PASS',
+      'LICENSE_SERVER_BASE_URL',
+      'LICENSE_SERVER_SERVICE_KEY',
+      'NEXT_PUBLIC_PADDLE_CLIENT_TOKEN',
+      'PADDLE_WEBHOOK_SECRET',
+    ]) {
+      delete process.env[key]
     }
-    expect(thrown).toContain('SUPABASE_URL')
-    expect(thrown).not.toContain('super-secret-value-should-never-appear')
+    process.env.STOCKBILL_FOUNDING_ENABLED = 'true'
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      for (const mode of ['', 'production']) {
+        vi.stubEnv('NODE_ENV', mode)
+        vi.stubEnv('NEXT_RUNTIME', 'nodejs')
+
+        // Startup hook MUST never throw
+        await expect(registerInstrumentation()).resolves.toBeUndefined()
+
+        // Every DB-dependent route returns 503 with a short generic message
+        const responses = await Promise.all([
+          checkoutPost(makeRequest('http://localhost/api/checkout', { body: {} })),
+          accountOrdersGet(makeRequest('http://localhost/api/account/orders', { method: 'GET' })),
+          accountReissuePost(makeRequest('http://localhost/api/account/reissue', { body: { orderId: 'x' } })),
+          adminListGet(makeRequest('http://localhost/api/admin/orders', { method: 'GET' })),
+          adminApprovePost(makeRequest('http://localhost/api/admin/orders/x/approve'), {
+            params: Promise.resolve({ id: 'x' }),
+          }),
+          adminRejectPost(makeRequest('http://localhost/api/admin/orders/x/reject', { body: { reason: 'bad' } }), {
+            params: Promise.resolve({ id: 'x' }),
+          }),
+          requestCodePost(makeRequest('http://localhost/api/auth/request-code', { body: {} })),
+          verifyCodePost(makeRequest('http://localhost/api/auth/verify-code', { body: {} })),
+          authSessionGet(makeRequest('http://localhost/api/auth/session', { method: 'GET' })),
+          authLogoutPost(makeRequest('http://localhost/api/auth/logout', { body: {} })),
+          waitlistPost(makeRequest('http://localhost/api/waitlist', { body: {} })),
+          contactPost(makeRequest('http://localhost/api/contact', { body: {} })),
+          paddleWebhookPost(makeRequest('http://localhost/api/webhooks/paddle', { rawBody: '{}' })),
+          pricingGet(),
+        ])
+
+        for (const res of responses) {
+          expect(res.status).toBe(503)
+          const text = await res.text()
+          expect(text).not.toContain('SUPABASE_')
+        }
+
+        // Health endpoint reports degraded with exact keys and missing names only
+        const healthRes = await healthGet()
+        expect(healthRes.status).toBe(200)
+        const health = (await healthRes.json()) as { status: string; missing: string[] }
+        expect(Object.keys(health).sort()).toEqual(['missing', 'status'])
+        expect(health.status).toBe('degraded')
+        expect(health.missing).toEqual([
+          'SUPABASE_URL',
+          'SUPABASE_SERVICE_ROLE_KEY',
+          'AUTH_SECRET',
+          'SMTP_HOST',
+          'SMTP_USER',
+          'SMTP_PASS',
+          'LICENSE_SERVER_BASE_URL',
+          'LICENSE_SERVER_SERVICE_KEY',
+          'NEXT_PUBLIC_PADDLE_CLIENT_TOKEN',
+          'PADDLE_WEBHOOK_SECRET',
+        ])
+      }
+
+      // Logged only ONCE within a 1-minute window, with setting NAMES only
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+      const logArgs = JSON.stringify(errorSpy.mock.calls[0])
+      expect(logArgs).toContain('SUPABASE_URL')
+      expect(logArgs).toContain('SUPABASE_SERVICE_ROLE_KEY')
+
+      // Invalid SUPABASE_URL with secret value set never leaks the secret value
+      __resetDbMissingLogTimerForTesting()
+      process.env.SUPABASE_URL = 'not-a-valid-url-secret'
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'super-secret-value-should-never-appear'
+      const invalidRes = await checkoutPost(makeRequest('http://localhost/api/checkout', { body: {} }))
+      expect(invalidRes.status).toBe(503)
+      const allLogs = JSON.stringify(errorSpy.mock.calls)
+      expect(allLogs).not.toContain('not-a-valid-url-secret')
+      expect(allLogs).not.toContain('super-secret-value-should-never-appear')
+
+      const healthAfterInvalid = (await (await healthGet()).json()) as {
+        status: string
+        missing: string[]
+      }
+      expect(healthAfterInvalid.status).toBe('degraded')
+      expect(healthAfterInvalid.missing).toContain('SUPABASE_URL')
+      expect(healthAfterInvalid.missing).not.toContain('SUPABASE_SERVICE_ROLE_KEY')
+      expect(JSON.stringify(healthAfterInvalid)).not.toContain('super-secret-value-should-never-appear')
+
+      // Fully configured reports ok with empty missing array
+      process.env.SUPABASE_URL = 'https://example.supabase.co'
+      process.env.SUPABASE_SERVICE_ROLE_KEY = 'svc_key_value'
+      process.env.AUTH_SECRET = 'auth_secret_value'
+      process.env.SMTP_HOST = 'smtp.example.com'
+      process.env.SMTP_USER = 'user'
+      process.env.SMTP_PASS = 'pass'
+      process.env.LICENSE_SERVER_BASE_URL = 'https://license.example.com'
+      process.env.LICENSE_SERVER_SERVICE_KEY = 'lic_key_value'
+      process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN = 'test_token'
+      process.env.PADDLE_WEBHOOK_SECRET = 'whsec_test'
+
+      const okHealth = (await (await healthGet()).json()) as { status: string; missing: string[] }
+      expect(okHealth).toEqual({ status: 'ok', missing: [] })
+    } finally {
+      errorSpy.mockRestore()
+      __resetDbMissingLogTimerForTesting()
+    }
   })
 
   it('11. No API response other than email delivery contains a full license key', async () => {

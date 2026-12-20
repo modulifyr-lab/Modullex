@@ -6,8 +6,12 @@ import {
   verifyCsrf,
   type AuthScope,
 } from '@/lib/auth'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const body = (await req.json().catch(() => ({}))) as { scope?: string }
   const scope: AuthScope = body.scope === 'admin' ? 'admin' : 'account'
 

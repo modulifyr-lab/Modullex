@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionFromRequest } from '@/lib/auth'
 import { getStore } from '@/lib/db'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 import type { OrderStatus } from '@/lib/types'
 
 const VALID_STATUSES: OrderStatus[] = [
@@ -14,6 +15,9 @@ const VALID_STATUSES: OrderStatus[] = [
 ]
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const session = await getSessionFromRequest(req, 'admin')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })

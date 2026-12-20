@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getConfiguredNprGateways, isFoundingOfferEnabled, STOCKBILL_FOUNDING_LIMIT } from '@/lib/config'
 import { getProductName } from '@/lib/data'
 import { DuplicatePaymentReferenceError, getStore } from '@/lib/db'
+import { handleDatabaseConfigError, requireDatabaseOrResponse } from '@/lib/db-guard'
 import { sendCustomerPendingOrderEmail, sendOwnerNewOrderAlert } from '@/lib/email'
 import {
   computeExpectedPrice,
@@ -12,6 +13,9 @@ import {
 import { getClientIp, hashForKey, logError, logInfo, nprCheckoutSchema } from '@/lib/security'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   try {
     const ip = getClientIp(req)
     const store = getStore()
@@ -155,6 +159,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 201 }
     )
   } catch (err) {
+    const dbErr = handleDatabaseConfigError(err)
+    if (dbErr) return dbErr
+
     if (err instanceof DuplicatePaymentReferenceError) {
       return NextResponse.json(
         {

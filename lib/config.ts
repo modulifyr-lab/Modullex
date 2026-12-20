@@ -186,15 +186,98 @@ export function getWhatsAppNumber(): string {
   return digits
 }
 
+function isValidHttpUrl(value: string): boolean {
+  if (!value) return false
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 export function getMissingDatabaseEnvVars(): string[] {
   const missing: string[] = []
-  if (!(process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim()) {
+  const url = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim()
+  if (!isValidHttpUrl(url)) {
     missing.push('SUPABASE_URL')
   }
   if (!(process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim()) {
     missing.push('SUPABASE_SERVICE_ROLE_KEY')
   }
   return missing
+}
+
+export function isDatabaseConfigured(): boolean {
+  return getMissingDatabaseEnvVars().length === 0
+}
+
+export function getMissingAuthEnvVars(): string[] {
+  const missing: string[] = []
+  if (!(process.env.AUTH_SECRET ?? '').trim()) {
+    missing.push('AUTH_SECRET')
+  }
+  return missing
+}
+
+export function getMissingEmailEnvVars(): string[] {
+  const missing: string[] = []
+  if (!(process.env.SMTP_HOST ?? '').trim()) {
+    missing.push('SMTP_HOST')
+  }
+  if (!(process.env.SMTP_USER ?? '').trim()) {
+    missing.push('SMTP_USER')
+  }
+  if (!(process.env.SMTP_PASS ?? '').trim()) {
+    missing.push('SMTP_PASS')
+  }
+  return missing
+}
+
+export function getMissingLicenseServerEnvVars(): string[] {
+  const missing: string[] = []
+  const baseUrl = (process.env.LICENSE_SERVER_BASE_URL ?? '').trim()
+  if (!isValidHttpUrl(baseUrl)) {
+    missing.push('LICENSE_SERVER_BASE_URL')
+  }
+  if (!(process.env.LICENSE_SERVER_SERVICE_KEY ?? '').trim()) {
+    missing.push('LICENSE_SERVER_SERVICE_KEY')
+  }
+  return missing
+}
+
+export function getMissingPaddleEnvVars(): string[] {
+  const missing: string[] = []
+  if (!(process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '').trim()) {
+    missing.push('NEXT_PUBLIC_PADDLE_CLIENT_TOKEN')
+  }
+  if (getPaddleWebhookSecrets().length === 0) {
+    missing.push('PADDLE_WEBHOOK_SECRET')
+  }
+  return missing
+}
+
+export interface ConfigHealthReport {
+  status: 'ok' | 'degraded'
+  missing: string[]
+}
+
+/**
+ * Returns only overall status and missing environment variable NAMES (never values)
+ * across database, auth secret, email, license server, and Paddle.
+ */
+export function getConfigHealthReport(): ConfigHealthReport {
+  const missing = [
+    ...getMissingDatabaseEnvVars(),
+    ...getMissingAuthEnvVars(),
+    ...getMissingEmailEnvVars(),
+    ...getMissingLicenseServerEnvVars(),
+    ...getMissingPaddleEnvVars(),
+  ]
+  return {
+    status: missing.length === 0 ? 'ok' : 'degraded',
+    missing,
+  }
 }
 
 export function getSupabaseUrl(): string {
@@ -211,20 +294,6 @@ export function isProductionMode(): boolean {
 
 export function isDevelopmentMode(): boolean {
   return process.env.NODE_ENV === 'development'
-}
-
-/**
- * Throws an error listing only missing environment variable NAMES (never values)
- * if production database configuration is incomplete.
- */
-export function assertProductionDbConfig(): void {
-  if (!isProductionMode()) return
-  const missing = getMissingDatabaseEnvVars()
-  if (missing.length > 0) {
-    throw new Error(
-      `Missing required database environment variables in production: ${missing.join(', ')}`
-    )
-  }
 }
 
 export function getLicenseServerConfig(): { baseUrl: string; serviceKey: string } {

@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionFromRequest } from '@/lib/auth'
 import { getStore } from '@/lib/db'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 import { serializeOrderForAccount } from '@/lib/fulfilment'
 import { lookupLicenses, type LicenseSummary } from '@/lib/license-server'
 import { fetchReleasesManifest } from '@/lib/releases'
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const session = await getSessionFromRequest(req, 'account')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })

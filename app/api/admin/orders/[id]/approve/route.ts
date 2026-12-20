@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionFromRequest, verifyCsrf } from '@/lib/auth'
 import { getStore } from '@/lib/db'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 import { fulfilOrder } from '@/lib/fulfilment'
 
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const session = await getSessionFromRequest(req, 'admin')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })

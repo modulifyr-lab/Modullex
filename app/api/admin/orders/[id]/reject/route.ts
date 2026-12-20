@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionFromRequest, verifyCsrf } from '@/lib/auth'
 import { getProductName } from '@/lib/data'
 import { getStore } from '@/lib/db'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 import { sendOrderRejectedEmail } from '@/lib/email'
 import { getPlanDefinition } from '@/lib/pricing'
 import { adminRejectSchema, logInfo } from '@/lib/security'
@@ -10,6 +11,9 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const session = await getSessionFromRequest(req, 'admin')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })

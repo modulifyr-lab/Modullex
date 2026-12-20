@@ -12,7 +12,12 @@ import {
   STOCKBILL_FOUNDING_LIMIT,
 } from '@/lib/config'
 import { PRODUCTS, getProductBySlug } from '@/lib/data'
-import { getStore } from '@/lib/db'
+import {
+  getDatabaseConfigurationError,
+  getStore,
+  isDatabaseAvailable,
+  logMissingDatabaseConfigOnce,
+} from '@/lib/db'
 import {
   formatSeatCount,
   getPlansForProduct,
@@ -60,14 +65,18 @@ export default async function ProductDetailPage({
 
   const nonce = (await headers()).get('x-nonce') ?? undefined
   const release = await fetchProductRelease(product.slug)
-  const foundingEnabled = isFoundingOfferEnabled()
+  const databaseConfigured = isDatabaseAvailable()
+  const foundingEnabled = databaseConfigured && isFoundingOfferEnabled()
   let foundingRemaining = 0
 
-  if (foundingEnabled && product.slug === 'stockbill') {
+  if (!databaseConfigured) {
+    logMissingDatabaseConfigOnce(getDatabaseConfigurationError())
+  } else if (foundingEnabled && product.slug === 'stockbill') {
     try {
       const used = await getStore().countFoundingStockbillOrders()
       foundingRemaining = Math.max(0, STOCKBILL_FOUNDING_LIMIT - used)
     } catch {
+      // Fail closed: hide the founding offer counter if DB lookup fails
       foundingRemaining = 0
     }
   }
@@ -146,6 +155,7 @@ export default async function ProductDetailPage({
         <ProductDetailClient
           product={product}
           initialRelease={release}
+          initialDatabaseConfigured={databaseConfigured}
           initialFoundingEnabled={foundingEnabled}
           initialFoundingRemaining={foundingRemaining}
           initialNprGateways={getPublicNprGateways()}

@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createOtpForEmail } from '@/lib/auth'
 import { isOwnerEmail } from '@/lib/config'
 import { getStore } from '@/lib/db'
+import { handleDatabaseConfigError, requireDatabaseOrResponse } from '@/lib/db-guard'
 import { sendOtpEmail } from '@/lib/email'
 import { getClientIp, hashForKey, logError, requestCodeSchema } from '@/lib/security'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   try {
     const ip = getClientIp(req)
     const store = getStore()
@@ -63,6 +67,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 200 }
     )
   } catch (err) {
+    const dbErr = handleDatabaseConfigError(err)
+    if (dbErr) return dbErr
+
     logError('auth.request_code_error', { error: err instanceof Error ? err.message : 'unknown' })
     return NextResponse.json(
       { success: false, message: 'Could not send verification code right now. Please try again.' },

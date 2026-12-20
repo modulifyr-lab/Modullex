@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionFromRequest, type AuthScope } from '@/lib/auth'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const scopeParam = req.nextUrl.searchParams.get('scope')
   const scope: AuthScope = scopeParam === 'admin' ? 'admin' : 'account'
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPaddleWebhookSecrets } from '@/lib/config'
 import { getStore } from '@/lib/db'
+import { handleDatabaseConfigError, requireDatabaseOrResponse } from '@/lib/db-guard'
 import { sendOwnerFulfilmentFailedAlert } from '@/lib/email'
 import { fulfilOrder } from '@/lib/fulfilment'
 import { extendLicense, revokeLicense } from '@/lib/license-server'
@@ -79,6 +80,9 @@ function extractAmountUsd(data: PaddleWebhookPayload['data']): number {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const rawBody = await req.text()
   const signatureHeader = req.headers.get('paddle-signature')
   const secrets = getPaddleWebhookSecrets()
@@ -109,7 +113,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Missing event_id or event_type.' }, { status: 400 })
   }
 
-  const store = getStore()
+  let store
+  try {
+    store = getStore()
+  } catch (err) {
+    const dbErr = handleDatabaseConfigError(err)
+    if (dbErr) return dbErr
+    return NextResponse.json({ error: 'Database unavailable.' }, { status: 503 })
+  }
 
   // Deduplicate event_id using unique constraint
   let claimed: boolean

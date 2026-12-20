@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getStore } from '@/lib/db'
+import { handleDatabaseConfigError, requireDatabaseOrResponse } from '@/lib/db-guard'
 import { escapeHtml, getOwnerAlertRecipients, sendEmail } from '@/lib/email'
 import { getClientIp, hashForKey, logError, waitlistSchema } from '@/lib/security'
 import type { ApiResponse } from '@/lib/types'
 
 export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable as NextResponse<ApiResponse>
+
   try {
     const ip = getClientIp(req)
     const store = getStore()
@@ -52,6 +56,9 @@ export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>>
 
     return NextResponse.json({ success: true, message: 'Registered successfully.' }, { status: 200 })
   } catch (err) {
+    const dbErr = handleDatabaseConfigError(err)
+    if (dbErr) return dbErr as NextResponse<ApiResponse>
+
     logError('waitlist.error', { error: err instanceof Error ? err.message : 'unknown' })
     return NextResponse.json(
       { success: false, message: 'Server error. Try again later.' },

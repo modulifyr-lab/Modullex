@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionFromRequest, verifyCsrf } from '@/lib/auth'
 import { getProductName } from '@/lib/data'
 import { getStore } from '@/lib/db'
+import { requireDatabaseOrResponse } from '@/lib/db-guard'
 import { sendLicenseDeliveryEmail } from '@/lib/email'
 import { ackLicense, LicenseServerError, reissueLicense } from '@/lib/license-server'
 import { getPlanDefinition } from '@/lib/pricing'
 import { logError, logInfo, reissueSchema } from '@/lib/security'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   const session = await getSessionFromRequest(req, 'account')
   if (!session) {
     return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })

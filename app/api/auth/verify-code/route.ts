@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import { attachSessionCookie, createAuthSession, verifyOtpForEmail } from '@/lib/auth'
 import { isOwnerEmail } from '@/lib/config'
 import { getStore } from '@/lib/db'
+import { handleDatabaseConfigError, requireDatabaseOrResponse } from '@/lib/db-guard'
 import { getClientIp, hashForKey, logError, verifyCodeSchema } from '@/lib/security'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
+  const dbUnavailable = requireDatabaseOrResponse()
+  if (dbUnavailable) return dbUnavailable
+
   try {
     const ip = getClientIp(req)
     const store = getStore()
@@ -71,6 +75,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     attachSessionCookie(res, purpose, token)
     return res
   } catch (err) {
+    const dbErr = handleDatabaseConfigError(err)
+    if (dbErr) return dbErr
+
     logError('auth.verify_code_error', { error: err instanceof Error ? err.message : 'unknown' })
     return NextResponse.json(
       { success: false, message: 'Could not verify code right now.' },
