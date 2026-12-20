@@ -52,6 +52,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       customerName: order.customer_name || 'Customer',
       productName: getProductName(order.product_slug),
       planName: plan?.name ?? order.plan_code,
+      seats: order.seats,
       licenseKey: reissued.key,
       orderId: order.id,
       expiresAt: reissued.expires_at ?? order.expires_at,

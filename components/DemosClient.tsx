@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { Download, MessageCircle } from 'lucide-react'
 import { PRODUCTS, TRIAL_EXPLANATION, buildWhatsAppOrderUrl } from '@/lib/data'
-import { getStartingPriceSummary } from '@/lib/pricing'
+import { formatProductSeatNumbers, getStartingPriceSummary } from '@/lib/pricing'
 import ComparisonTable from '@/components/ComparisonTable'
 import SecurityNote from '@/components/SecurityNote'
 import { useCurrency } from '@/components/CurrencyProvider'
@@ -53,8 +53,8 @@ export default function DemosClient() {
               <h3 className="bento-title">One-time retail POS &amp; Khata</h3>
               <p className="bento-desc">
                 From {formatAmount(sbPrice.npr, sbPrice.usd)} {sbPrice.suffix}. Perpetual
-                use of your installed version on 2 or 5 computers plus 12 months of
-                updates.
+                use of your installed version on {formatProductSeatNumbers('stockbill')}{' '}
+                plus 12 months of updates.
               </p>
               <div className="direct-channels" style={{ marginTop: '20px' }}>
                 <Link href="/products/stockbill#downloads" className="btn-primary btn-sm">

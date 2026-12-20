@@ -6,6 +6,7 @@
 
 import nodemailer from 'nodemailer'
 import { getBaseUrl, getOwnerEmails } from './config'
+import { formatSeatCount } from './pricing'
 import { logWarn } from './security'
 
 export function escapeHtml(input: string): string {
@@ -107,16 +108,19 @@ export async function sendCustomerPendingOrderEmail(params: {
   customerName: string
   productName: string
   planName: string
+  seats?: number
   amountLabel: string
   paymentMethodLabel: string
   orderId: string
 }): Promise<void> {
+  const seatLabel = typeof params.seats === 'number' ? formatSeatCount(params.seats) : null
   const text = [
     `Hello ${params.customerName},`,
     '',
     'We received your order request and payment reference.',
     `Order ID: ${params.orderId}`,
     `Product: ${params.productName} (${params.planName})`,
+    ...(seatLabel ? [`Seats: ${seatLabel}`] : []),
     `Amount: ${params.amountLabel}`,
     `Payment method: ${params.paymentMethodLabel}`,
     '',
@@ -130,6 +134,7 @@ export async function sendCustomerPendingOrderEmail(params: {
      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
        <tr><td style="padding:6px 0;color:#999;">Order ID</td><td style="padding:6px 0;">${escapeHtml(params.orderId)}</td></tr>
        <tr><td style="padding:6px 0;color:#999;">Product</td><td style="padding:6px 0;">${escapeHtml(params.productName)} (${escapeHtml(params.planName)})</td></tr>
+       ${seatLabel ? `<tr><td style="padding:6px 0;color:#999;">Seats</td><td style="padding:6px 0;">${escapeHtml(seatLabel)}</td></tr>` : ''}
        <tr><td style="padding:6px 0;color:#999;">Amount</td><td style="padding:6px 0;">${escapeHtml(params.amountLabel)}</td></tr>
        <tr><td style="padding:6px 0;color:#999;">Method</td><td style="padding:6px 0;">${escapeHtml(params.paymentMethodLabel)}</td></tr>
      </table>`
@@ -147,6 +152,7 @@ export async function sendOwnerNewOrderAlert(params: {
   orderId: string
   productName: string
   planName: string
+  seats?: number
   amountLabel: string
   paymentMethodLabel: string
   paymentReference: string
@@ -156,11 +162,13 @@ export async function sendOwnerNewOrderAlert(params: {
   const recipients = getOwnerAlertRecipients()
   if (recipients.length === 0) return
   const adminUrl = `${getBaseUrl()}/admin/orders`
+  const seatLabel = typeof params.seats === 'number' ? formatSeatCount(params.seats) : null
 
   const text = [
     'A new NPR order requires manual payment verification.',
     `Order ID: ${params.orderId}`,
     `Product: ${params.productName} (${params.planName})`,
+    ...(seatLabel ? [`Seats: ${seatLabel}`] : []),
     `Expected amount: ${params.amountLabel}`,
     `Method: ${params.paymentMethodLabel}`,
     `Reference: ${params.paymentReference}`,
@@ -175,6 +183,7 @@ export async function sendOwnerNewOrderAlert(params: {
      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
        <tr><td style="padding:6px 0;color:#999;">Order ID</td><td style="padding:6px 0;">${escapeHtml(params.orderId)}</td></tr>
        <tr><td style="padding:6px 0;color:#999;">Product</td><td style="padding:6px 0;">${escapeHtml(params.productName)} (${escapeHtml(params.planName)})</td></tr>
+       ${seatLabel ? `<tr><td style="padding:6px 0;color:#999;">Seats</td><td style="padding:6px 0;">${escapeHtml(seatLabel)}</td></tr>` : ''}
        <tr><td style="padding:6px 0;color:#999;">Expected amount</td><td style="padding:6px 0;">${escapeHtml(params.amountLabel)}</td></tr>
        <tr><td style="padding:6px 0;color:#999;">Method</td><td style="padding:6px 0;">${escapeHtml(params.paymentMethodLabel)}</td></tr>
        <tr><td style="padding:6px 0;color:#999;">Reference</td><td style="padding:6px 0;">${escapeHtml(params.paymentReference)}</td></tr>
@@ -196,6 +205,7 @@ export async function sendLicenseDeliveryEmail(params: {
   customerName: string
   productName: string
   planName: string
+  seats?: number
   licenseKey: string
   orderId: string
   expiresAt: string | null
@@ -203,6 +213,7 @@ export async function sendLicenseDeliveryEmail(params: {
   isReissue?: boolean
 }): Promise<void> {
   const accountUrl = `${getBaseUrl()}/account`
+  const seatLabel = typeof params.seats === 'number' ? formatSeatCount(params.seats) : null
   const title = params.isReissue
     ? `Your new ${params.productName} license key`
     : `Your ${params.productName} license key`
@@ -223,6 +234,7 @@ export async function sendLicenseDeliveryEmail(params: {
     warningText,
     '',
     `Product: ${params.productName} (${params.planName})`,
+    ...(seatLabel ? [`Seats: ${seatLabel}`] : []),
     `Order ID: ${params.orderId}`,
     `License key: ${params.licenseKey}`,
     expiryLine,
@@ -239,6 +251,7 @@ export async function sendLicenseDeliveryEmail(params: {
      </div>
      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
        <tr><td style="padding:6px 0;color:#999;">Product</td><td style="padding:6px 0;">${escapeHtml(params.productName)} (${escapeHtml(params.planName)})</td></tr>
+       ${seatLabel ? `<tr><td style="padding:6px 0;color:#999;">Seats</td><td style="padding:6px 0;">${escapeHtml(seatLabel)}</td></tr>` : ''}
        <tr><td style="padding:6px 0;color:#999;">Order ID</td><td style="padding:6px 0;">${escapeHtml(params.orderId)}</td></tr>
        <tr><td style="padding:6px 0;color:#999;">Term</td><td style="padding:6px 0;">${escapeHtml(expiryLine)}</td></tr>
      </table>
@@ -260,13 +273,15 @@ export async function sendOrderRejectedEmail(params: {
   customerName: string
   productName: string
   planName: string
+  seats?: number
   orderId: string
   reason: string
 }): Promise<void> {
+  const seatLabel = typeof params.seats === 'number' ? formatSeatCount(params.seats) : null
   const text = [
     `Hello ${params.customerName},`,
     '',
-    `We could not verify payment for your order ${params.orderId} (${params.productName} - ${params.planName}).`,
+    `We could not verify payment for your order ${params.orderId} (${params.productName} - ${params.planName}${seatLabel ? `, ${seatLabel}` : ''}).`,
     `Reason: ${params.reason}`,
     '',
     'If you believe this is an error, reply to this email or contact us with your payment receipt.',
@@ -275,7 +290,7 @@ export async function sendOrderRejectedEmail(params: {
   const html = wrapHtml(
     'Payment verification could not be completed',
     `<p>Hello ${escapeHtml(params.customerName)},</p>
-     <p>We could not verify payment for your order <strong>${escapeHtml(params.orderId)}</strong> (${escapeHtml(params.productName)} — ${escapeHtml(params.planName)}).</p>
+     <p>We could not verify payment for your order <strong>${escapeHtml(params.orderId)}</strong> (${escapeHtml(params.productName)} — ${escapeHtml(params.planName)}${seatLabel ? `, ${escapeHtml(seatLabel)}` : ''}).</p>
      <p style="padding:12px 14px;background:#1d1212;border:1px solid #ef4444;color:#fca5a5;">Reason: ${escapeHtml(params.reason)}</p>
      <p>If you believe this is an error, please contact us with your payment receipt.</p>`
   )

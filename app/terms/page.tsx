@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
 import { getLegalConfig } from '@/lib/config'
+import { formatPlanSeatsSummary } from '@/lib/pricing'
 
 export const metadata: Metadata = {
   title: 'Terms & Licensing',
@@ -53,7 +54,7 @@ export default function TermsPage() {
                 <h2>1. One-Time License (StockBill)</h2>
                 <p>
                   StockBill is sold under a one-time license for the number of computers
-                  included in your plan (Standard: 2 computers; Pack: 5 computers). You
+                  included in your plan ({formatPlanSeatsSummary('stockbill')}). You
                   receive perpetual use of the version licensed at purchase plus 12 months
                   of software updates. After 12 months, you may keep using that version
                   perpetually or optionally renew update access.
@@ -63,12 +64,12 @@ export default function TermsPage() {
               <div className="legal-section">
                 <h2>2. Subscription License (The Planning Bord)</h2>
                 <p>
-                  The Planning Bord is licensed on a monthly or annual subscription (annual
-                  billing equals 10 months) and is NOT a perpetual ownership license. You
-                  have active editing access while your subscription is paid and current.
-                  If a subscription expires or is canceled, the application switches to
-                  read-only mode—your records remain viewable, printable, and exportable
-                  until you renew.
+                  The Planning Bord is licensed on a monthly or annual subscription (
+                  {formatPlanSeatsSummary('planning-bord')}; annual billing equals 10
+                  months) and is NOT a perpetual ownership license. You have active editing
+                  access while your subscription is paid and current. If a subscription
+                  expires or is canceled, the application switches to read-only mode—your
+                  records remain viewable, printable, and exportable until you renew.
                 </p>
               </div>
 

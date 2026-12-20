@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { CLAIMS } from '@/lib/claims'
 import { getPublicNprGateways, getTaxConfig } from '@/lib/config'
+import { formatPlanSeatsSummary, formatProductSeatNumbers } from '@/lib/pricing'
 
 export default function Models() {
   const nprGateways = getPublicNprGateways()
@@ -23,11 +24,12 @@ export default function Models() {
             <div className="mcard-bar" style={{ background: '#f5b52e' }} />
             <h3 className="mcard-name">StockBill — One-Time License</h3>
             <p className="mcard-desc">
-              Pay once for perpetual use of the version you purchase on 2 or 5 computers.
-              Includes 12 months of updates, renewable optionally after year one.
+              Pay once for perpetual use of the version you purchase on{' '}
+              {formatProductSeatNumbers('stockbill')}. Includes 12 months of updates,
+              renewable optionally after year one.
             </p>
             <ul className="mcard-list">
-              <li>Standard: 2 computers · Pack: 5 computers</li>
+              <li>{formatPlanSeatsSummary('stockbill')}</li>
               <li>Perpetual use of installed version</li>
               <li>14-day free trial before purchasing</li>
             </ul>
@@ -37,7 +39,7 @@ export default function Models() {
             <div className="mcard-bar" style={{ background: '#2fb8c8' }} />
             <h3 className="mcard-name">The Planning Bord — Subscription</h3>
             <p className="mcard-desc">
-              Monthly or annual subscription across Single, Pro, and Enterprise tiers.
+              Monthly or annual subscription across {formatPlanSeatsSummary('planning-bord')}.
               Annual billing equals 10 months.
             </p>
             <ul className="mcard-list">

@@ -24,6 +24,12 @@ import {
   createAuthSession,
   CSRF_HEADER_NAME,
 } from '@/lib/auth'
+import {
+  formatPlanSeatsSummary,
+  getPlanDefinition,
+  getPlanSeats,
+  PLAN_SEATS,
+} from '@/lib/pricing'
 
 const FAKE_FULL_KEY = 'MLX-TEST-9988-7766-ABCD'
 const FAKE_REISSUED_KEY = 'MLX-NEWK-1122-3344-WXYZ'
@@ -152,7 +158,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
               plan_code: 'STD',
               status: 'active',
               key_last4: 'ABCD',
-              seats: 2,
+              seats: getPlanSeats('stockbill', 'STD'),
               seats_used: 1,
               expires_at: null,
               updates_until: '2027-12-19T00:00:00.000Z',
@@ -414,7 +420,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
       plan_code: 'STD',
       billing_model: 'one-time',
       billing_interval: 'one_time',
-      seats: 2,
+      seats: getPlanSeats('stockbill', 'STD'),
       status: 'active',
       amount: 75,
       currency: 'USD',
@@ -453,7 +459,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
       plan_code: 'STD',
       billing_model: 'one-time',
       billing_interval: 'one_time',
-      seats: 2,
+      seats: getPlanSeats('stockbill', 'STD'),
       status: 'pending_payment',
       amount: 9999,
       currency: 'NPR',
@@ -595,7 +601,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
       plan_code: 'STD',
       billing_model: 'one-time',
       billing_interval: 'one_time',
-      seats: 2,
+      seats: getPlanSeats('stockbill', 'STD'),
       status: 'pending_payment',
       amount: 9999,
       currency: 'NPR',
@@ -659,5 +665,27 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
     expect(reissueText).not.toContain(FAKE_REISSUED_KEY)
     expect(reissueText).toContain('WXYZ')
     expect(sentEmails.some((e) => e.text.includes(FAKE_REISSUED_KEY))).toBe(true)
+  })
+
+  it('12. Seat counts match license server plan configuration from a single source of truth', () => {
+    expect(PLAN_SEATS.stockbill.STD).toBe(2)
+    expect(PLAN_SEATS.stockbill.PACK).toBe(5)
+    expect(PLAN_SEATS['planning-bord'].SINGLE).toBe(1)
+    expect(PLAN_SEATS['planning-bord'].PRO).toBe(5)
+    expect(PLAN_SEATS['planning-bord'].ENT).toBe(25)
+
+    expect(getPlanDefinition('stockbill', 'STD')?.seats).toBe(2)
+    expect(getPlanDefinition('stockbill', 'PACK')?.seats).toBe(5)
+    expect(getPlanDefinition('planning-bord', 'SINGLE')?.seats).toBe(1)
+    expect(getPlanDefinition('planning-bord', 'PRO')?.name).toBe('Professional')
+    expect(getPlanDefinition('planning-bord', 'PRO')?.seats).toBe(5)
+    expect(getPlanDefinition('planning-bord', 'ENT')?.seats).toBe(25)
+
+    expect(formatPlanSeatsSummary('stockbill')).toBe(
+      'Standard (2 computers) or Multi-Counter Pack (5 computers)'
+    )
+    expect(formatPlanSeatsSummary('planning-bord')).toBe(
+      'Single (1 computer), Professional (5 computers), or Enterprise (25 computers)'
+    )
   })
 })

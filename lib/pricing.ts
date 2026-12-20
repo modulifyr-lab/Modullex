@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────
-// Modullex — Single Source of Truth for Pricing & Paddle Price IDs
+// Modullex — Single Source of Truth for Pricing, Seats & Paddle Price IDs
 // ─────────────────────────────────────────────
 
 import { isFoundingOfferEnabled, STOCKBILL_FOUNDING_LIMIT } from './config'
@@ -9,6 +9,26 @@ export type BillingModel = 'one-time' | 'subscription'
 export type BillingInterval = 'one_time' | 'month' | 'year'
 export type PlanCode = 'STD' | 'PACK' | 'SINGLE' | 'PRO' | 'ENT'
 export type Currency = 'NPR' | 'USD'
+
+/**
+ * Single source of truth for plan seat counts.
+ * Must match the license server plan definitions exactly.
+ */
+export const PLAN_SEATS: Record<ProductSlug, Partial<Record<PlanCode, number>>> = {
+  stockbill: {
+    STD: 2,
+    PACK: 5,
+  },
+  'planning-bord': {
+    SINGLE: 1,
+    PRO: 5,
+    ENT: 25,
+  },
+}
+
+export function formatSeatCount(seats: number): string {
+  return `${seats} ${seats === 1 ? 'computer' : 'computers'}`
+}
 
 export interface PricePair {
   npr: number
@@ -39,6 +59,12 @@ export interface PaddlePriceMapping {
   interval: BillingInterval
 }
 
+const SB_STD_SEATS = PLAN_SEATS.stockbill.STD!
+const SB_PACK_SEATS = PLAN_SEATS.stockbill.PACK!
+const PB_SINGLE_SEATS = PLAN_SEATS['planning-bord'].SINGLE!
+const PB_PRO_SEATS = PLAN_SEATS['planning-bord'].PRO!
+const PB_ENT_SEATS = PLAN_SEATS['planning-bord'].ENT!
+
 export const PLAN_CATALOG: Record<ProductSlug, PlanDefinition[]> = {
   stockbill: [
     {
@@ -46,14 +72,13 @@ export const PLAN_CATALOG: Record<ProductSlug, PlanDefinition[]> = {
       planCode: 'STD',
       name: 'Standard',
       model: 'one-time',
-      seats: 2,
-      description:
-        'Perpetual shop license for up to 2 computers with 12 months of software updates (renewable).',
+      seats: SB_STD_SEATS,
+      description: `Perpetual shop license for up to ${formatSeatCount(SB_STD_SEATS)} with 12 months of software updates (renewable).`,
       oneTime: { npr: 9999, usd: 75 },
       foundingOneTime: { npr: 7999, usd: 75 },
       updatesMonths: 12,
       features: [
-        'Use on up to 2 computers',
+        `Use on up to ${formatSeatCount(SB_STD_SEATS)}`,
         'Perpetual license to the installed version',
         '12 months of updates included (renewable)',
         'Local SQLite storage with backup & restore',
@@ -65,15 +90,14 @@ export const PLAN_CATALOG: Record<ProductSlug, PlanDefinition[]> = {
       planCode: 'PACK',
       name: 'Multi-Counter Pack',
       model: 'one-time',
-      seats: 5,
-      badge: '5 Computers',
-      description:
-        'Perpetual shop license for up to 5 computers with 12 months of software updates (renewable).',
+      seats: SB_PACK_SEATS,
+      badge: `${SB_PACK_SEATS} Computers`,
+      description: `Perpetual shop license for up to ${formatSeatCount(SB_PACK_SEATS)} with 12 months of software updates (renewable).`,
       oneTime: { npr: 17999, usd: 135 },
       foundingOneTime: { npr: 14999, usd: 135 },
       updatesMonths: 12,
       features: [
-        'Use on up to 5 computers',
+        `Use on up to ${formatSeatCount(SB_PACK_SEATS)}`,
         'Perpetual license to the installed version',
         '12 months of updates included (renewable)',
         'Owner vs. Desk Clerk role controls',
@@ -87,12 +111,12 @@ export const PLAN_CATALOG: Record<ProductSlug, PlanDefinition[]> = {
       planCode: 'SINGLE',
       name: 'Single',
       model: 'subscription',
-      seats: 1,
-      description:
-        'Desktop ERP subscription for a single workstation. Annual billing equals 10 months.',
+      seats: PB_SINGLE_SEATS,
+      description: `Desktop ERP subscription for ${formatSeatCount(PB_SINGLE_SEATS)}. Annual billing equals 10 months.`,
       monthly: { npr: 990, usd: 10 },
       annual: { npr: 9900, usd: 100 },
       features: [
+        `Use on up to ${formatSeatCount(PB_SINGLE_SEATS)}`,
         'Access while subscription is active',
         'Read-only mode after expiry — data stays exportable',
         'Dashboard, Inventory & BOM, Orders & Invoices',
@@ -103,15 +127,15 @@ export const PLAN_CATALOG: Record<ProductSlug, PlanDefinition[]> = {
     {
       productSlug: 'planning-bord',
       planCode: 'PRO',
-      name: 'Pro',
+      name: 'Professional',
       model: 'subscription',
-      seats: 3,
+      seats: PB_PRO_SEATS,
       badge: 'Most Common',
-      description:
-        'Expanded desktop ERP subscription for growing teams. Annual billing equals 10 months.',
+      description: `Expanded desktop ERP subscription for up to ${formatSeatCount(PB_PRO_SEATS)}. Annual billing equals 10 months.`,
       monthly: { npr: 2990, usd: 25 },
       annual: { npr: 29900, usd: 250 },
       features: [
+        `Use on up to ${formatSeatCount(PB_PRO_SEATS)}`,
         'Access while subscription is active',
         'Read-only mode after expiry — data stays exportable',
         'Full ERP, Finance, BOM, Gantt, CRM & HR modules',
@@ -124,20 +148,35 @@ export const PLAN_CATALOG: Record<ProductSlug, PlanDefinition[]> = {
       planCode: 'ENT',
       name: 'Enterprise',
       model: 'subscription',
-      seats: 10,
-      description:
-        'Multi-workstation ERP subscription for larger operations. Annual billing equals 10 months.',
+      seats: PB_ENT_SEATS,
+      description: `Multi-workstation ERP subscription for up to ${formatSeatCount(PB_ENT_SEATS)}. Annual billing equals 10 months.`,
       monthly: { npr: 5990, usd: 49 },
       annual: { npr: 59900, usd: 490 },
       features: [
+        `Use on up to ${formatSeatCount(PB_ENT_SEATS)}`,
         'Access while subscription is active',
         'Read-only mode after expiry — data stays exportable',
-        'Multi-workstation team licensing',
         'Full audit-locked invoices & journal reversals',
         'Software updates included during active subscription',
       ],
     },
   ],
+}
+
+export function formatPlanSeatsSummary(productSlug: ProductSlug): string {
+  const parts = PLAN_CATALOG[productSlug].map(
+    (p) => `${p.name} (${formatSeatCount(p.seats)})`
+  )
+  if (parts.length <= 1) return parts[0] ?? ''
+  if (parts.length === 2) return `${parts[0]} or ${parts[1]}`
+  return `${parts.slice(0, -1).join(', ')}, or ${parts[parts.length - 1]}`
+}
+
+export function formatProductSeatNumbers(productSlug: ProductSlug): string {
+  const nums = PLAN_CATALOG[productSlug].map((p) => String(p.seats))
+  if (nums.length <= 1) return nums[0] ? `${nums[0]} computer` : ''
+  if (nums.length === 2) return `${nums[0]} or ${nums[1]} computers`
+  return `${nums.slice(0, -1).join(', ')}, or ${nums[nums.length - 1]} computers`
 }
 
 /**
@@ -239,6 +278,14 @@ export function getPlanDefinition(
   return PLAN_CATALOG[productSlug].find((p) => p.planCode === code) ?? null
 }
 
+export function getPlanSeats(productSlug: ProductSlug, planCode: PlanCode): number {
+  const seats = PLAN_SEATS[productSlug][planCode]
+  if (typeof seats !== 'number') {
+    throw new Error(`Missing seat count for ${productSlug}:${planCode}`)
+  }
+  return seats
+}
+
 export interface ComputedPrice {
   amount: number
   currency: Currency
@@ -332,6 +379,7 @@ export function formatBillingSuffix(model: BillingModel, interval: BillingInterv
 export function getStartingPriceSummary(productSlug: ProductSlug, foundingRemaining = 0): {
   npr: number
   usd: number
+  seats: number
   suffix: string
   isFounding: boolean
 } {
@@ -355,6 +403,7 @@ export function getStartingPriceSummary(productSlug: ProductSlug, foundingRemain
     return {
       npr: nprPrice?.amount ?? first.oneTime?.npr ?? 0,
       usd: usdPrice?.amount ?? first.oneTime?.usd ?? 0,
+      seats: first.seats,
       suffix: 'one-time',
       isFounding: Boolean(nprPrice?.isFounding),
     }
@@ -363,6 +412,7 @@ export function getStartingPriceSummary(productSlug: ProductSlug, foundingRemain
   return {
     npr: first.monthly?.npr ?? 0,
     usd: first.monthly?.usd ?? 0,
+    seats: first.seats,
     suffix: 'per month',
     isFounding: false,
   }

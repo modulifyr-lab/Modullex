@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
 import ProductDetailClient from '@/components/ProductDetailClient'
 import {
+  getBaseUrl,
   getPublicNprGateways,
   getTaxConfig,
   isFoundingOfferEnabled,
@@ -11,7 +13,11 @@ import {
 } from '@/lib/config'
 import { PRODUCTS, getProductBySlug } from '@/lib/data'
 import { getStore } from '@/lib/db'
-import { getPublicPaddlePriceMap } from '@/lib/pricing'
+import {
+  formatSeatCount,
+  getPlansForProduct,
+  getPublicPaddlePriceMap,
+} from '@/lib/pricing'
 import { fetchProductRelease } from '@/lib/releases'
 
 export const dynamic = 'force-dynamic'
@@ -52,6 +58,7 @@ export default async function ProductDetailPage({
     notFound()
   }
 
+  const nonce = (await headers()).get('x-nonce') ?? undefined
   const release = await fetchProductRelease(product.slug)
   const foundingEnabled = isFoundingOfferEnabled()
   let foundingRemaining = 0
@@ -65,8 +72,75 @@ export default async function ProductDetailPage({
     }
   }
 
+  const baseUrl = getBaseUrl()
+  const plans = getPlansForProduct(product.slug)
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: product.name,
+    applicationCategory: product.category,
+    operatingSystem: product.platforms.join(', '),
+    description: product.shortSummary,
+    url: `${baseUrl}/products/${product.slug}`,
+    offers: plans.flatMap((plan) => {
+      if (plan.model === 'one-time' && plan.oneTime) {
+        return [
+          {
+            '@type': 'Offer',
+            name: `${plan.name} (${formatSeatCount(plan.seats)})`,
+            price: plan.oneTime.usd,
+            priceCurrency: 'USD',
+            description: plan.description,
+            eligibleQuantity: {
+              '@type': 'QuantitativeValue',
+              value: plan.seats,
+              unitText: 'computers',
+            },
+          },
+        ]
+      }
+      const subOffers = []
+      if (plan.monthly) {
+        subOffers.push({
+          '@type': 'Offer',
+          name: `${plan.name} Monthly (${formatSeatCount(plan.seats)})`,
+          price: plan.monthly.usd,
+          priceCurrency: 'USD',
+          description: plan.description,
+          eligibleQuantity: {
+            '@type': 'QuantitativeValue',
+            value: plan.seats,
+            unitText: 'computers',
+          },
+        })
+      }
+      if (plan.annual) {
+        subOffers.push({
+          '@type': 'Offer',
+          name: `${plan.name} Yearly (${formatSeatCount(plan.seats)})`,
+          price: plan.annual.usd,
+          priceCurrency: 'USD',
+          description: plan.description,
+          eligibleQuantity: {
+            '@type': 'QuantitativeValue',
+            value: plan.seats,
+            unitText: 'computers',
+          },
+        })
+      }
+      return subOffers
+    }),
+  }
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        nonce={nonce}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
+        }}
+      />
       <Nav />
       <main>
         <ProductDetailClient

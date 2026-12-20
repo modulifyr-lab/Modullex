@@ -81,6 +81,7 @@ export async function fulfilOrder(params: {
       customerName: order.customer_name || 'Customer',
       productName,
       planName,
+      seats: order.seats,
       licenseKey: issued.key,
       orderId: order.id,
       expiresAt: issued.expires_at,

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { COMPARISON_ROWS, PRODUCTS } from '@/lib/data'
-import { getStartingPriceSummary } from '@/lib/pricing'
+import { formatSeatCount, getStartingPriceSummary } from '@/lib/pricing'
 import { useCurrency } from '@/components/CurrencyProvider'
 
 export default function ComparisonTable() {
@@ -62,13 +62,17 @@ export default function ComparisonTable() {
                   <strong className="comp-price">
                     {formatAmount(sbPrice.npr, sbPrice.usd)}
                   </strong>{' '}
-                  <span className="comp-price-note">{sbPrice.suffix} · 2 computers</span>
+                  <span className="comp-price-note">
+                    {sbPrice.suffix} · {formatSeatCount(sbPrice.seats)}
+                  </span>
                 </td>
                 <td>
                   <strong className="comp-price">
                     {formatAmount(pbPrice.npr, pbPrice.usd)}
                   </strong>{' '}
-                  <span className="comp-price-note">{pbPrice.suffix} · annual = 10 mo</span>
+                  <span className="comp-price-note">
+                    {pbPrice.suffix} · {formatSeatCount(pbPrice.seats)} · annual = 10 mo
+                  </span>
                 </td>
               </tr>
               <tr>

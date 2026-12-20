@@ -1,6 +1,11 @@
 import { CLAIMS, PLANNING_BORD_STATUS } from './claims'
 import { getBaseUrl, getWhatsAppNumber } from './config'
-import { normalizeProductSlug, type ProductSlug } from './pricing'
+import {
+  formatPlanSeatsSummary,
+  formatProductSeatNumbers,
+  normalizeProductSlug,
+  type ProductSlug,
+} from './pricing'
 import type { ComparisonMetric, OperatingSystem, Product, ProductFaq } from './types'
 
 export const BASE_URL = getBaseUrl()
@@ -95,6 +100,10 @@ export const PRODUCTS: Product[] = [
       {
         label: 'License Model',
         value: 'Monthly or annual subscription (annual equals 10 months)',
+      },
+      {
+        label: 'Seats',
+        value: formatPlanSeatsSummary('planning-bord'),
       },
       {
         label: 'After Expiry',
@@ -193,7 +202,7 @@ export const PRODUCTS: Product[] = [
       },
       {
         label: 'Seats',
-        value: 'Standard (2 computers) or Pack (5 computers)',
+        value: formatPlanSeatsSummary('stockbill'),
       },
       {
         label: 'Access & Security',
@@ -218,7 +227,7 @@ export const PRODUCTS: Product[] = [
       {
         question: 'What does the one-time license include?',
         answer:
-          'Perpetual use of the version you purchase on the number of computers included in your plan (2 or 5), plus 12 months of updates. After 12 months, you can keep using that version forever or renew updates optionally.',
+          `Perpetual use of the version you purchase on the number of computers included in your plan (${formatProductSeatNumbers('stockbill')}), plus 12 months of updates. After 12 months, you can keep using that version forever or renew updates optionally.`,
       },
     ],
   },
@@ -234,6 +243,11 @@ export const COMPARISON_ROWS: ComparisonMetric[] = [
     dimension: 'Pricing Model',
     stockbillValue: 'One-time (perpetual use, 12 mo updates)',
     planningBordValue: 'Monthly or annual subscription (annual = 10 mo)',
+  },
+  {
+    dimension: 'Seats',
+    stockbillValue: formatPlanSeatsSummary('stockbill'),
+    planningBordValue: formatPlanSeatsSummary('planning-bord'),
   },
   {
     dimension: 'Accounting Depth',
@@ -270,7 +284,7 @@ export const GENERAL_FAQS: ProductFaq[] = [
   {
     question: 'How do one-time licenses differ from subscriptions?',
     answer:
-      'StockBill is sold one-time: you get perpetual use of your installed version on 2 or 5 computers plus 12 months of updates (renewable). The Planning Bord is a monthly or annual subscription (annual = 10 months); if it lapses, the app enters read-only mode and your data stays exportable.',
+      `StockBill is sold one-time: you get perpetual use of your installed version on ${formatProductSeatNumbers('stockbill')} plus 12 months of updates (renewable). The Planning Bord is a monthly or annual subscription (${formatPlanSeatsSummary('planning-bord')}; annual = 10 months); if it lapses, the app enters read-only mode and your data stays exportable.`,
   },
   {
     question: 'How are Nepal (NPR) and international (USD) orders fulfilled?',

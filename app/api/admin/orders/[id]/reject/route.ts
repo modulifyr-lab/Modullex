@@ -55,6 +55,7 @@ export async function POST(
     customerName: order.customer_name || 'Customer',
     productName: getProductName(order.product_slug),
     planName: plan?.name ?? order.plan_code,
+    seats: order.seats,
     orderId: order.id,
     reason: parsed.data.reason,
   }).catch(() => undefined)
