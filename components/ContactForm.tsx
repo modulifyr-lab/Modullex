@@ -9,6 +9,7 @@ const TOPICS: ContactPayload['topic'][] = [
   'Licensing',
   'Support',
   'Custom Setup',
+  'License Recovery',
 ]
 
 export default function ContactForm() {
@@ -98,7 +99,7 @@ export default function ContactForm() {
                 id="contact-name"
                 type="text"
                 className="wl-input"
-                placeholder="Rijan Mainali"
+                placeholder="Your full name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={status === 'loading'}
@@ -148,7 +149,7 @@ export default function ContactForm() {
               id="contact-message"
               className="wl-textarea"
               rows={5}
-              placeholder="Tell us which Modullex product, licensing tier, or custom setup you need help with..."
+              placeholder="How can we help with StockBill or The Planning Bord?"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               disabled={status === 'loading'}

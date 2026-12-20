@@ -4,34 +4,25 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   trailingSlash: false,
 
+  async redirects() {
+    return [
+      {
+        source: '/products/the-planning-bord',
+        destination: '/products/planning-bord',
+        permanent: true,
+      },
+    ]
+  },
+
   async headers() {
     return [
       {
-        source: '/(.*)',
+        source: '/api/(.*)',
         headers: [
-          // Prevent MIME-type sniffing
-          { key: 'X-Content-Type-Options',  value: 'nosniff' },
-          // Force HTTPS, 1 year, include subdomains
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
-          // Referrer policy
-          { key: 'Referrer-Policy',         value: 'strict-origin-when-cross-origin' },
-          // Permissions policy — deny access to sensitive browser APIs
-          {
-            key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
-          },
-          // Basic CSP — tighten once you know all your external origins
-          {
-            key: 'Content-Security-Policy',
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",   // Next.js needs these
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              "font-src 'self' https://fonts.gstatic.com",
-              "img-src 'self' data:",
-              "connect-src 'self'",
-            ].join('; '),
-          },
+          { key: 'Cache-Control', value: 'no-store' },
         ],
       },
     ]

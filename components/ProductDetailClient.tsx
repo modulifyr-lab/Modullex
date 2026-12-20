@@ -1,32 +1,152 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Download, ArrowUpRight } from 'lucide-react'
+import { Download, Maximize2, ChevronLeft, ChevronRight, X, ShieldCheck } from 'lucide-react'
+import type { NprGatewayConfig, TaxConfig } from '@/lib/config'
+import {
+  computeExpectedPrice,
+  formatBillingSuffix,
+  formatMoney,
+  getPlansForProduct,
+  type BillingInterval,
+} from '@/lib/pricing'
+import type { ProductReleaseInfo } from '@/lib/releases'
 import type { Product } from '@/lib/types'
-import { MODEL_COLORS } from '@/lib/data'
 import ProductPreview from '@/components/ProductPreview'
-import CheckoutModal from '@/components/CheckoutModal'
+import OrderDrawer from '@/components/OrderDrawer'
+import SecurityNote from '@/components/SecurityNote'
+import { useCurrency } from '@/components/CurrencyProvider'
 
 type DetailTab = 'overview' | 'specs' | 'downloads' | 'faq'
 
-const PAYMENT_RAILS = ['eSewa', 'Khalti', 'Fonepay', 'ConnectIPS', 'Card (USD)']
+interface ProductDetailClientProps {
+  product: Product
+  initialRelease: ProductReleaseInfo | null
+  initialFoundingEnabled: boolean
+  initialFoundingRemaining: number
+  initialNprGateways: NprGatewayConfig[]
+  initialPaddlePrices: Record<string, string | null>
+  initialPaddleConfigured: boolean
+  initialTax: TaxConfig
+}
 
-export default function ProductDetailClient({ product }: { product: Product }) {
+export default function ProductDetailClient({
+  product,
+  initialRelease,
+  initialFoundingEnabled,
+  initialFoundingRemaining,
+  initialNprGateways,
+  initialPaddlePrices,
+  initialPaddleConfigured,
+  initialTax,
+}: ProductDetailClientProps) {
+  const { currency } = useCurrency()
+  const plans = getPlansForProduct(product.slug)
+
   const [galleryIndex, setGalleryIndex] = useState(0)
+  const [failedSrcs, setFailedSrcs] = useState<string[]>([])
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<DetailTab>('overview')
-  const [selectedTierId, setSelectedTierId] = useState(product.tiers[0]?.id ?? '')
-  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [selectedPlanCode, setSelectedPlanCode] = useState(plans[0].planCode)
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>(
+    product.billingModel === 'subscription' ? 'month' : 'one_time'
+  )
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
-  const color = MODEL_COLORS[product.pricingModel]
-  const activeGallery =
-    product.galleryImages[galleryIndex] ?? {
-      label: product.name,
-      src: product.previewImage,
-      variant: product.previewVariant,
+  const [releaseInfo, setReleaseInfo] = useState<ProductReleaseInfo | null>(initialRelease)
+  const [foundingEnabled, setFoundingEnabled] = useState(initialFoundingEnabled)
+  const [foundingRemaining, setFoundingRemaining] = useState(initialFoundingRemaining)
+  const [nprGateways, setNprGateways] = useState(initialNprGateways)
+  const [paddlePrices, setPaddlePrices] = useState(initialPaddlePrices)
+  const [paddleConfigured, setPaddleConfigured] = useState(initialPaddleConfigured)
+  const [tax, setTax] = useState(initialTax)
+
+  // Refresh dynamic pricing (e.g. founding remaining count) on mount
+  useEffect(() => {
+    let active = true
+    fetch('/api/pricing')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return
+        setFoundingEnabled(Boolean(data.foundingEnabled))
+        setFoundingRemaining(Number(data.foundingRemaining ?? 0))
+        if (Array.isArray(data.nprGateways)) setNprGateways(data.nprGateways)
+        if (data.paddlePrices) setPaddlePrices(data.paddlePrices)
+        if (typeof data.paddleConfigured === 'boolean') setPaddleConfigured(data.paddleConfigured)
+        if (data.tax) setTax(data.tax)
+      })
+      .catch(() => undefined)
+
+    fetch('/api/releases')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.products) return
+        const rel = data.products[product.slug] ?? null
+        setReleaseInfo(rel)
+      })
+      .catch(() => undefined)
+
+    return () => {
+      active = false
     }
-  const selectedTier =
-    product.tiers.find((t) => t.id === selectedTierId) ?? product.tiers[0]
+  }, [product.slug])
+
+  const selectedPlan = plans.find((p) => p.planCode === selectedPlanCode) ?? plans[0]
+
+  const nprComputed = computeExpectedPrice({
+    productSlug: product.slug,
+    planCode: selectedPlan.planCode,
+    interval: billingInterval,
+    currency: 'NPR',
+    foundingRemaining: foundingEnabled ? foundingRemaining : 0,
+  })
+  const usdComputed = computeExpectedPrice({
+    productSlug: product.slug,
+    planCode: selectedPlan.planCode,
+    interval: billingInterval,
+    currency: 'USD',
+    foundingRemaining: 0,
+  })
+
+  const activeAmountNpr = nprComputed?.amount ?? 0
+  const activeAmountUsd = usdComputed?.amount ?? 0
+  const isFoundingNpr = Boolean(nprComputed?.isFounding)
+  const billingSuffix = formatBillingSuffix(selectedPlan.model, billingInterval)
+  const paddleKey = `${product.slug}:${selectedPlan.planCode}:${billingInterval}`
+  const paddlePriceId = paddlePrices[paddleKey] ?? null
+  const buyDisabled = currency === 'USD' && !(paddleConfigured && paddlePriceId)
+
+  const availableGallery = product.galleryImages.filter(
+    (img) => !failedSrcs.includes(img.src)
+  )
+  const safeIndex = galleryIndex < availableGallery.length ? galleryIndex : 0
+  const activeGallery = availableGallery[safeIndex] ?? null
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setLightboxOpen(false)
+      if (e.key === 'ArrowRight' && availableGallery.length > 1) {
+        setGalleryIndex((i) => (i + 1) % availableGallery.length)
+      }
+      if (e.key === 'ArrowLeft' && availableGallery.length > 1) {
+        setGalleryIndex((i) => (i - 1 + availableGallery.length) % availableGallery.length)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightboxOpen, availableGallery.length])
+
+  function markFailed(src: string) {
+    setFailedSrcs((prev) => (prev.includes(src) ? prev : [...prev, src]))
+  }
+
+  function jumpToDownloads() {
+    setActiveTab('downloads')
+    const el = document.getElementById('downloads')
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <div className="detail-page">
@@ -43,68 +163,89 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           {/* ── Left Column (65%) ── */}
           <div>
             <div className="detail-header">
-              <div className="detail-badges">
-                <span
-                  className={`pcard-status pcard-status--${product.status}`}
-                  style={{ position: 'static' }}
-                >
-                  <span className="pulse-dot" aria-hidden="true" />
-                  {product.status}
-                </span>
-                <span
-                  className="model-tag"
-                  style={{
-                    color,
-                    borderColor: `${color}4D`,
-                    background: `${color}14`,
-                  }}
-                >
-                  {product.pricingModel}
-                </span>
-                {product.platforms.map((platform) => (
-                  <span key={platform} className="platform-pill">
-                    {platform}
-                  </span>
-                ))}
-                <span className="platform-pill">{product.version}</span>
+              <div className="pcard-meta-line" style={{ marginBottom: '10px' }}>
+                <span>{product.category}</span>
+                <span aria-hidden="true">·</span>
+                <span>{product.platformSummary}</span>
+                {releaseInfo?.version && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{releaseInfo.version}</span>
+                  </>
+                )}
+                {product.status === 'beta' && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span style={{ color: 'var(--accent-amber)', fontWeight: 600 }}>Beta</span>
+                  </>
+                )}
               </div>
 
               <h1 className="detail-title">{product.name}</h1>
-              <p className="detail-tagline">{product.tagline}</p>
-            </div>
+              <p className="detail-tagline">{product.shortSummary}</p>
 
-            {/* Screenshot / Preview Gallery */}
-            <div className="gallery-main">
-              <ProductPreview
-                src={activeGallery.src}
-                alt={`${product.name} — ${activeGallery.label}`}
-                variant={activeGallery.variant}
-                codename={product.codename}
-                title={activeGallery.label}
-              />
-            </div>
-
-            <div className="gallery-thumbs">
-              {product.galleryImages.map((img, idx) => (
-                <button
-                  key={img.label}
-                  type="button"
-                  className={`gallery-thumb${galleryIndex === idx ? ' gallery-thumb--active' : ''}`}
-                  onClick={() => setGalleryIndex(idx)}
+              {product.status === 'beta' && (
+                <div
+                  style={{
+                    marginTop: '14px',
+                    padding: '12px 14px',
+                    border: '1px solid var(--accent-amber)',
+                    background: 'var(--surface-2)',
+                    fontSize: '13px',
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.55,
+                  }}
                 >
-                  <div className="gallery-thumb-frame">
-                    <ProductPreview
-                      src={img.src}
-                      alt={img.label}
-                      variant={img.variant}
-                      codename={product.codename}
-                      title={img.label}
-                    />
-                  </div>
-                  <span className="gallery-thumb-label">{img.label}</span>
-                </button>
-              ))}
+                  <strong style={{ color: 'var(--accent-amber)' }}>Beta status:</strong>{' '}
+                  The Planning Bord is currently in beta. Test it with the 14-day free
+                  trial on your own workflow before purchasing a subscription.
+                </div>
+              )}
             </div>
+
+            {/* Screenshot Gallery + Lightbox Trigger */}
+            <div className="gallery-main gallery-main--interactive">
+              <ProductPreview
+                src={activeGallery?.src}
+                alt={activeGallery ? `${product.name} — ${activeGallery.label}` : product.name}
+                title={activeGallery?.label ?? product.name}
+                onLoadError={activeGallery ? () => markFailed(activeGallery.src) : undefined}
+              />
+              {activeGallery && (
+                <button
+                  type="button"
+                  className="gallery-zoom-btn"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label={`Expand ${activeGallery.label} screenshot`}
+                >
+                  <Maximize2 size={14} aria-hidden="true" />
+                  Zoom Screenshot
+                </button>
+              )}
+            </div>
+
+            {availableGallery.length > 1 && (
+              <div className="gallery-thumbs">
+                {availableGallery.map((img, idx) => (
+                  <button
+                    key={img.src}
+                    type="button"
+                    className={`gallery-thumb${safeIndex === idx ? ' gallery-thumb--active' : ''}`}
+                    onClick={() => setGalleryIndex(idx)}
+                  >
+                    <div className="gallery-thumb-frame">
+                      <ProductPreview
+                        src={img.src}
+                        alt={img.label}
+                        title={img.label}
+                        onLoadError={() => markFailed(img.src)}
+                      />
+                    </div>
+                    <span className="gallery-thumb-label">{img.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Feature Bento */}
             <div className="detail-highlights">
@@ -117,7 +258,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
             </div>
 
             {/* Tabbed Info */}
-            <div className="detail-tabs-bar" role="tablist">
+            <div className="detail-tabs-bar" id="downloads" role="tablist">
               <button
                 type="button"
                 role="tab"
@@ -134,7 +275,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 className={`detail-tab${activeTab === 'specs' ? ' detail-tab--active' : ''}`}
                 onClick={() => setActiveTab('specs')}
               >
-                Specs &amp; Compatibility
+                Specs
               </button>
               <button
                 type="button"
@@ -143,7 +284,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 className={`detail-tab${activeTab === 'downloads' ? ' detail-tab--active' : ''}`}
                 onClick={() => setActiveTab('downloads')}
               >
-                Installers &amp; Changelog
+                Downloads &amp; Trial
               </button>
               <button
                 type="button"
@@ -168,6 +309,16 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                   >
                     {product.longDescription}
                   </p>
+                  <p
+                    style={{
+                      color: 'var(--text-secondary)',
+                      fontSize: '14px',
+                      lineHeight: 1.7,
+                      marginTop: '14px',
+                    }}
+                  >
+                    {product.trialNote}
+                  </p>
                   <div
                     style={{
                       marginTop: '20px',
@@ -176,17 +327,12 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <a
-                      href={product.repoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-ghost btn-sm"
-                    >
-                      GitHub Releases &amp; Docs
-                      <ArrowUpRight size={13} aria-hidden="true" />
-                    </a>
+                    <button type="button" className="btn-primary btn-sm" onClick={jumpToDownloads}>
+                      <Download size={14} aria-hidden="true" />
+                      Download free trial
+                    </button>
                     <Link href="/account" className="btn-ghost btn-sm">
-                      Already Purchased? Open Portal
+                      Manage license in My Account
                     </Link>
                   </div>
                 </div>
@@ -205,46 +351,83 @@ export default function ProductDetailClient({ product }: { product: Product }) {
 
               {activeTab === 'downloads' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div className="portal-download-list">
-                    {product.downloads.map((dl) => (
-                      <div key={dl.fileName} className="portal-download-row">
-                        <div>
-                          <div className="portal-dl-os">
-                            {dl.os} ·{' '}
-                            <span style={{ color: 'var(--text-muted)' }}>{dl.size}</span>
+                  <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+                    {product.trialNote}
+                  </p>
+
+                  {releaseInfo && releaseInfo.artifacts.length > 0 ? (
+                    <div className="portal-download-list">
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                        Current release: {releaseInfo.version}
+                        {releaseInfo.releasedAt ? ` · ${releaseInfo.releasedAt}` : ''}
+                      </div>
+                      {releaseInfo.artifacts.map((artifact) => (
+                        <div key={artifact.fileName} className="portal-download-row">
+                          <div style={{ minWidth: 0 }}>
+                            <div className="portal-dl-os">
+                              {artifact.os}
+                              {artifact.arch ? ` (${artifact.arch})` : ''}
+                              {artifact.sizeLabel ? (
+                                <span style={{ color: 'var(--text-muted)' }}>
+                                  {' '}
+                                  · {artifact.sizeLabel}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="portal-dl-file">{artifact.fileName}</div>
+                            {artifact.sha256 && (
+                              <div
+                                style={{
+                                  fontFamily: 'var(--font-mono)',
+                                  fontSize: '11px',
+                                  color: 'var(--text-muted)',
+                                  marginTop: '6px',
+                                  wordBreak: 'break-all',
+                                }}
+                              >
+                                SHA-256: {artifact.sha256}
+                              </div>
+                            )}
+                            {artifact.notes && (
+                              <p
+                                style={{
+                                  fontSize: '12px',
+                                  color: 'var(--text-secondary)',
+                                  marginTop: '4px',
+                                }}
+                              >
+                                {artifact.notes}
+                              </p>
+                            )}
                           </div>
-                          <div className="portal-dl-file">{dl.fileName}</div>
-                        </div>
-                        {dl.downloadUrl && (
                           <a
-                            href={dl.downloadUrl}
-                            target="_blank"
+                            href={artifact.url}
+                            className="btn-primary btn-sm"
                             rel="noopener noreferrer"
-                            className="btn-ghost btn-sm"
                           >
                             <Download size={13} />
-                            Release Asset ↗
+                            Download free trial
                           </a>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="portal-changelog" style={{ marginTop: 0 }}>
-                    {product.changelog.map((entry) => (
-                      <div key={entry.version} className="portal-changelog-entry">
-                        <div className="portal-changelog-head">
-                          <strong>{entry.version}</strong>
-                          <span>{entry.date}</span>
                         </div>
-                        <ul className="portal-changelog-notes">
-                          {entry.notes.map((note) => (
-                            <li key={note}>{note}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: '18px',
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--surface-2)',
+                        fontSize: '13px',
+                        color: 'var(--text-secondary)',
+                        lineHeight: 1.6,
+                      }}
+                    >
+                      Installer downloads are not published yet. Check back once the
+                      release manifest is published.
+                    </div>
+                  )}
+
+                  <SecurityNote />
                 </div>
               )}
 
@@ -283,33 +466,105 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           <aside className="detail-sidebar" aria-label="License options">
             <div>
               <div className="section-tag" style={{ marginBottom: '4px' }}>
-                Select License Tier
+                {product.billingModel === 'one-time'
+                  ? 'One-Time License'
+                  : 'Subscription Plan'}
               </div>
-              <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                Instant key delivery via email &amp; Modullex Portal.
+              <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                {product.billingModel === 'one-time'
+                  ? 'Perpetual use of your installed version plus 12 months of updates (renewable).'
+                  : 'Active editing while paid. Annual billing equals 10 months. Read-only after expiry.'}
               </p>
             </div>
 
+            {product.billingModel === 'subscription' && (
+              <div className="modal-rail-tabs" role="group" aria-label="Billing interval">
+                <button
+                  type="button"
+                  className={`modal-rail-tab${billingInterval === 'month' ? ' modal-rail-tab--active' : ''}`}
+                  onClick={() => setBillingInterval('month')}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  className={`modal-rail-tab${billingInterval === 'year' ? ' modal-rail-tab--active' : ''}`}
+                  onClick={() => setBillingInterval('year')}
+                >
+                  Yearly (10 mo)
+                </button>
+              </div>
+            )}
+
+            {product.slug === 'stockbill' && foundingEnabled && foundingRemaining > 0 && currency === 'NPR' && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  border: '1px solid var(--accent-amber)',
+                  background: 'var(--surface-2)',
+                  fontSize: '12px',
+                  color: 'var(--accent-amber)',
+                }}
+              >
+                Founding NPR pricing active — {foundingRemaining} spots remaining
+              </div>
+            )}
+
             <div className="tier-list">
-              {product.tiers.map((tier) => {
-                const isSelected = selectedTier?.id === tier.id
+              {plans.map((plan) => {
+                const isSelected = selectedPlan.planCode === plan.planCode
+                const npr = computeExpectedPrice({
+                  productSlug: product.slug,
+                  planCode: plan.planCode,
+                  interval: billingInterval,
+                  currency: 'NPR',
+                  foundingRemaining: foundingEnabled ? foundingRemaining : 0,
+                })
+                const usd = computeExpectedPrice({
+                  productSlug: product.slug,
+                  planCode: plan.planCode,
+                  interval: billingInterval,
+                  currency: 'USD',
+                  foundingRemaining: 0,
+                })
+                const displayAmt =
+                  currency === 'USD'
+                    ? formatMoney(usd?.amount ?? 0, 'USD')
+                    : formatMoney(npr?.amount ?? 0, 'NPR')
+                const showRegularStrike =
+                  currency === 'NPR' && npr?.isFounding && npr.regularAmount
+
                 return (
                   <button
-                    key={tier.id}
+                    key={plan.planCode}
                     type="button"
                     className={`tier-card${isSelected ? ' tier-card--active' : ''}`}
-                    onClick={() => setSelectedTierId(tier.id)}
+                    onClick={() => setSelectedPlanCode(plan.planCode)}
                   >
                     <div className="tier-top">
-                      <span className="tier-name">{tier.name}</span>
-                      <span className="tier-price">{tier.price}</span>
+                      <span className="tier-name">{plan.name}</span>
+                      <span className="tier-price">
+                        {showRegularStrike ? (
+                          <span
+                            style={{
+                              textDecoration: 'line-through',
+                              color: 'var(--text-muted)',
+                              fontSize: '12px',
+                              marginRight: '6px',
+                            }}
+                          >
+                            {formatMoney(npr.regularAmount!, 'NPR')}
+                          </span>
+                        ) : null}
+                        {displayAmt}
+                      </span>
                     </div>
                     <div className="tier-billing">
-                      {tier.nprPrice ? `${tier.nprPrice} · ` : ''}
-                      {tier.billingLabel}
+                      {formatBillingSuffix(plan.model, billingInterval)} · {plan.seats}{' '}
+                      {plan.seats === 1 ? 'computer' : 'computers'}
                     </div>
                     <ul className="tier-features">
-                      {tier.features.map((feat) => (
+                      {plan.features.map((feat) => (
                         <li key={feat}>✓ {feat}</li>
                       ))}
                     </ul>
@@ -318,40 +573,128 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               })}
             </div>
 
-            <button
-              type="button"
-              className="btn-primary btn-block"
-              onClick={() => setCheckoutOpen(true)}
-            >
-              {selectedTier?.ctaLabel ?? 'Continue'} →
-            </button>
-
-            <div className="sidebar-rails">
-              <div className="payment-label">Supported Payment Rails</div>
-              <div className="payment-badges">
-                {PAYMENT_RAILS.map((rail) => (
-                  <span key={rail} className="payment-badge">
-                    {rail}
-                  </span>
-                ))}
-              </div>
+            <div className="sidebar-cta-stack">
+              <button
+                type="button"
+                className="btn-primary btn-block"
+                onClick={jumpToDownloads}
+              >
+                <Download size={15} aria-hidden="true" />
+                Download free trial
+              </button>
+              <button
+                type="button"
+                className="btn-ghost btn-block"
+                disabled={buyDisabled}
+                onClick={() => setDrawerOpen(true)}
+              >
+                {buyDisabled
+                  ? 'Coming soon'
+                  : `Buy (${formatMoney(
+                      currency === 'USD' ? activeAmountUsd : activeAmountNpr,
+                      currency
+                    )} ${billingSuffix})`}
+              </button>
             </div>
 
-            <Link href="/contact" className="sidebar-setup-link">
-              Need custom installation or team onboarding? →
+            <div
+              style={{
+                display: 'flex',
+                gap: '8px',
+                fontSize: '12px',
+                color: 'var(--text-muted)',
+                lineHeight: 1.5,
+              }}
+            >
+              <ShieldCheck size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <span>{tax.label}</span>
+            </div>
+
+            <Link href="/terms#licensing" className="sidebar-setup-link">
+              Read licensing &amp; refund policy →
             </Link>
           </aside>
         </div>
       </div>
 
-      {selectedTier && (
-        <CheckoutModal
-          open={checkoutOpen}
-          onClose={() => setCheckoutOpen(false)}
-          product={product}
-          tier={selectedTier}
-        />
+      {/* Lightbox Modal */}
+      {lightboxOpen && activeGallery && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeGallery.label}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightboxOpen(false)
+          }}
+        >
+          <div className="lightbox-card">
+            <div className="lightbox-head">
+              <div>
+                <div className="section-tag" style={{ marginBottom: '2px' }}>
+                  {product.name} · Screenshot {safeIndex + 1} of {availableGallery.length}
+                </div>
+                <div className="lightbox-title">{activeGallery.label}</div>
+              </div>
+              <button
+                type="button"
+                className="theme-toggle"
+                aria-label="Close screenshot viewer"
+                onClick={() => setLightboxOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="lightbox-stage">
+              <img
+                src={activeGallery.src}
+                alt={`${product.name} — ${activeGallery.label}`}
+                referrerPolicy="no-referrer"
+                className="lightbox-img"
+              />
+            </div>
+
+            {availableGallery.length > 1 && (
+              <div className="lightbox-nav">
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  onClick={() =>
+                    setGalleryIndex(
+                      (safeIndex - 1 + availableGallery.length) % availableGallery.length
+                    )
+                  }
+                >
+                  <ChevronLeft size={14} /> Previous
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  onClick={() => setGalleryIndex((safeIndex + 1) % availableGallery.length)}
+                >
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
+
+      <OrderDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        product={product}
+        plan={selectedPlan}
+        interval={billingInterval}
+        amountNpr={activeAmountNpr}
+        amountUsd={activeAmountUsd}
+        isFoundingNpr={isFoundingNpr}
+        paddlePriceId={paddlePriceId}
+        paddleConfigured={paddleConfigured}
+        nprGateways={nprGateways}
+        tax={tax}
+      />
     </div>
   )
 }

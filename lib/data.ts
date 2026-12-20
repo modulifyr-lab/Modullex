@@ -1,401 +1,306 @@
-import type { Product, PricingModel, ProductFaq } from './types'
+import { CLAIMS, PLANNING_BORD_STATUS } from './claims'
+import { getBaseUrl, getWhatsAppNumber } from './config'
+import { normalizeProductSlug, type ProductSlug } from './pricing'
+import type { ComparisonMetric, OperatingSystem, Product, ProductFaq } from './types'
 
-export const BASE_URL =
-  process.env.NEXT_PUBLIC_BASE_URL ?? 'https://modullex.modulifyr.com'
+export const BASE_URL = getBaseUrl()
 
-export const MODEL_COLORS: Record<PricingModel, string> = {
-  Freemium: '#2fb8c8',
-  'One-time': '#f5b52e',
-  Subscription: '#ef4444',
-}
+const stockbillPlatforms: OperatingSystem[] = [
+  'Windows',
+  ...(CLAIMS.stockbillMacBuildConfirmed ? (['macOS'] as const) : []),
+  ...(CLAIMS.stockbillLinuxBuildConfirmed ? (['Linux'] as const) : []),
+]
+
+const planningBordSummary = CLAIMS.planningBordPortableConfirmed
+  ? 'Windows x64 installer and portable build'
+  : 'Windows x64 desktop build'
+
+const stockbillPlatformSummary = stockbillPlatforms.join(' · ')
+
+export const TRIAL_EXPLANATION =
+  'Every installer includes a 14-day free trial. After 14 days without a license key, the app switches to read-only mode—your records stay viewable, printable, and exportable until you activate a key.'
 
 export const PRODUCTS: Product[] = [
   {
-    id: '1',
-    slug: 'the-planning-bord',
-    codename: 'MLX-01',
-    name: 'The Planning Bord (ApexTek ERP)',
-    tagline:
-      'Strictly desktop enterprise ERP—Finance, Inventory, BOM, Gantt Projects, CRM, and HR running locally.',
-    description:
-      'Enterprise-grade desktop ERP for product, service, and hybrid organizations with an embedded local Express engine, General Ledger, BOM trees, Gantt scheduling, and RBAC.',
+    id: 'planning-bord',
+    slug: 'planning-bord',
+    name: 'The Planning Bord',
+    shortSummary:
+      'Local desktop ERP for product, service, and hybrid teams—combining inventory & BOM, purchase/sales orders, general ledger accounting, Gantt projects, CRM pipeline, and HR.',
     longDescription:
-      'The Planning Bord (ApexTek ERP) is a strictly desktop enterprise resource planning system built on Electron, React 19, TypeScript, and an embedded local Express loopback service (127.0.0.1). Designed around the Sleek Obsidian Glass and Crisp Daylight themes, it unifies Executive BI, Inventory & Bill of Materials, Purchase & Sales Orders, Double-Entry General Ledger, Gantt Project Scheduling, 14-day Resource Planning, CRM Kanban Pipelines, and Role-Based Access Control in one local-first Windows application.',
-    category: 'Enterprise ERP',
-    status: 'available',
-    pricingModel: 'One-time',
-    startingPrice: '$149',
-    platforms: ['Desktop'],
-    version: 'v1.4.0',
-    repoUrl: 'https://github.com/modulifyr-lab/The-Planning-Bord',
-    previewVariant: 'erp',
-    galleryImages: [
-      { label: 'Executive BI & Financial Trends', variant: 'erp' },
-      { label: 'General Ledger & Balanced Journal Grid', variant: 'erp' },
-      { label: 'Projects Gantt & Resource Capacity', variant: 'erp' },
-    ],
+      'The Planning Bord is a Windows desktop ERP built with Electron, React 19, TypeScript, Recharts, jsPDF, and an embedded local loopback server (127.0.0.1). It keeps operational records on your computer without requiring cloud hosting.',
+    category: 'Desktop ERP & Operations',
+    status: PLANNING_BORD_STATUS,
+    billingModel: 'subscription',
+    platforms: ['Windows'],
+    platformSummary: planningBordSummary,
+    previewImage: '',
+    galleryImages: [],
+    trialNote: TRIAL_EXPLANATION,
     highlights: [
       {
-        title: 'Finance & General Ledger',
+        title: '1. Executive BI Dashboard',
         description:
-          'Expandable Chart of Accounts, balanced debit/credit journal entries, Invoices & Credit Notes, aging buckets, and offline A4 PDF/CSV exports.',
+          'Reorderable KPI cards, monthly Revenue, Expense, and Net Profit trends, plus a Needs Attention queue.',
       },
       {
-        title: 'Inventory, BOM & Supply Chain',
+        title: '2. Inventory & Bill of Materials',
         description:
-          '30-day velocity tracking, Quick Stock Adjust (Ctrl/Cmd+K), multi-level Bill of Materials cost rollups, supplier scorecards, and PO receipt replenishment.',
+          '30-day velocity tracking, quick stock adjust & barcode scan, multi-level BOM tree with rolled-up costs, and supplier scorecard.',
       },
       {
-        title: 'Projects, Gantt & CRM Pipeline',
+        title: '3. Purchase Orders & Sales Orders',
         description:
-          'Interactive Gantt timelines with task dependencies and critical-path alerts, 14-day staff utilization grid, Quote-to-Sales-Order flow, and drag-and-drop CRM Kanban.',
+          'Procurement and fulfillment with Quote to Sales Order to Invoice conversion and automatic inventory updates.',
       },
       {
-        title: 'HR, RBAC & Desktop Auto-Updater',
+        title: '4. Invoices & Credit Notes',
         description:
-          'CEO, Manager, Finance, and Employee permission matrix, leave & expense approvals, live local SSE activity stream, and built-in GitHub Releases updater.',
-      },
-    ],
-    tiers: [
-      {
-        id: 'tpb-single',
-        name: 'Single License',
-        price: '$149',
-        nprPrice: 'NPR 19,800',
-        billingLabel: 'One-time payment · 1 Workstation',
-        description:
-          'Complete ApexTek ERP desktop suite for solo founders or single-workstation operations.',
-        features: [
-          'Windows NSIS (.exe) & MSI installers',
-          'Product-Only, Service-Only, or Hybrid mode',
-          'Full Finance, Inventory, BOM & Projects modules',
-          'All v1.x updates via in-app desktop updater',
-        ],
-        ctaLabel: 'Buy Single License',
+          'Immutable posted invoice lock for audit safety, partial or full Credit Notes, and formatted A4 PDF and CSV exports.',
       },
       {
-        id: 'tpb-professional',
-        name: 'Professional License',
-        price: '$299',
-        nprPrice: 'NPR 39,500',
-        billingLabel: 'One-time payment · Up to 5 Workstations',
-        badge: 'Most Popular',
+        title: '5. General Ledger & Chart of Accounts',
         description:
-          'Built for growing teams needing multi-role RBAC, approval workflows, and onboarding.',
-        features: [
-          '5 workstation activations included',
-          'Full RBAC matrix (CEO, Manager, Finance, Employee)',
-          'Leave, expense & PO/SO approval chains',
-          'Guided setup & seed CSV import support',
-        ],
-        ctaLabel: 'Buy Professional License',
+          'Structured Chart of Accounts paired with balanced Debit/Credit Journal Entries and audited reversals.',
       },
       {
-        id: 'tpb-enterprise',
-        name: 'Enterprise License',
-        price: '$599',
-        nprPrice: 'NPR 79,500',
-        billingLabel: 'One-time payment · Organization-wide',
+        title: '6. Projects & Interactive Gantt Timeline',
         description:
-          'Organization deployment with custom A4 PDF legal templates, SLA tuning, and priority support.',
-        features: [
-          'Unlimited internal workstations',
-          'Custom A4 invoice, quote & PO branding',
-          'Dedicated Modulifyr deployment & migration help',
-          'Priority engineering support channel',
-        ],
-        ctaLabel: 'Buy Enterprise License',
+          'Task dependencies, critical-path scheduling, and a 14-day staff resource capacity grid across active deliverables.',
+      },
+      {
+        title: '7. CRM Kanban Pipeline',
+        description:
+          'Track opportunities across Lead, Qualified, Proposal, Won, and Lost stages inside the same desktop workspace.',
+      },
+      {
+        title: '8. Employees, Leave & RBAC Matrix',
+        description:
+          'Role-Based Access Control across CEO, Manager, Finance, and Employee roles plus leave request approvals.',
       },
     ],
     specs: [
-      { label: 'Runtime Architecture', value: 'Electron Desktop + Embedded Express 5 Loopback (127.0.0.1)' },
-      { label: 'Supported OS', value: 'Windows 10 / 11 (x64 NSIS .exe & .msi)' },
-      { label: 'Frontend Stack', value: 'React 19, TypeScript, Recharts, jsPDF + AutoTable' },
-      { label: 'Themes & Shortcuts', value: 'Obsidian Dark & Crisp Daylight · Ctrl/Cmd+K Command Palette' },
-      { label: 'License Tiers', value: 'Single · Professional · Enterprise (in-app setup wizard)' },
+      {
+        label: 'Desktop Runtime',
+        value: 'Windows Desktop (Electron + React 19 + TypeScript)',
+      },
+      {
+        label: 'Local Engine',
+        value: 'Embedded local Node.js / Express 5 loopback server (127.0.0.1)',
+      },
+      {
+        label: 'Exports & Reporting',
+        value: 'Recharts analytics + A4 PDF & CSV exports via jsPDF',
+      },
+      {
+        label: 'License Model',
+        value: 'Monthly or annual subscription (annual equals 10 months)',
+      },
+      {
+        label: 'After Expiry',
+        value: 'Switches to read-only; existing data stays viewable, printable, and exportable',
+      },
     ],
     faq: [
       {
-        question: 'Does The Planning Bord require an external cloud database?',
+        question: 'Does The Planning Bord need cloud hosting or internet access for daily work?',
         answer:
-          'No. It runs strictly as a desktop application with an embedded local backend and workspace store on your Windows machine, requiring zero external server hosting.',
+          'No. Daily workflows run locally on Windows via an embedded loopback server (127.0.0.1), keeping your ledger, BOMs, and customer records on your machine.',
       },
       {
-        question: 'Can we switch between Product, Service, or Hybrid business modes?',
+        question: 'What happens when a subscription expires or is canceled?',
         answer:
-          'Yes. During the first-run Setup Wizard (or under Settings -> Maintenance), you can configure Product-Only, Service-Only, or Both Product & Service modes.',
+          'The app switches to read-only mode so you can still view, print, and export all of your records. Renewing restores editing immediately.',
+      },
+      {
+        question: 'Can we try The Planning Bord before paying?',
+        answer: TRIAL_EXPLANATION,
       },
     ],
-    downloads: [
-      {
-        os: 'Windows x64 (NSIS Setup)',
-        fileName: 'The.Planning.Bord_1.4.0_x64-setup.exe',
-        size: '45.0 MB',
-        sha256: 'release-1.40-win-x64-setup',
-        downloadUrl:
-          'https://github.com/modulifyr-lab/The-Planning-Bord/releases/download/1.40/The.Planning.Bord_1.4.0_x64-setup.exe',
-      },
-      {
-        os: 'Windows x64 (MSI Installer)',
-        fileName: 'The.Planning.Bord_1.4.0_x64_en-US.msi',
-        size: '61.8 MB',
-        sha256: 'release-1.40-win-x64-msi',
-        downloadUrl:
-          'https://github.com/modulifyr-lab/The-Planning-Bord/releases/download/1.40/The.Planning.Bord_1.4.0_x64_en-US.msi',
-      },
-    ],
-    changelog: [
-      {
-        version: 'v1.4.0',
-        date: '2026-03-01',
-        notes: [
-          'Introduced jsPDF service for exporting formatted A4 Quotes and Sales Orders.',
-          'Added leave request and expense management features with HR/Finance approval workflows.',
-          'Enabled Quote-to-Sales-Order conversion with automatic General Ledger posting.',
-          'Extended invoice and payment models with client linking and overdue aging reports.',
-        ],
-      },
-      {
-        version: 'v1.3.0',
-        date: '2026-02-23',
-        notes: [
-          'Added approval chain integration for SalesOrder and PurchaseOrder creation.',
-          'Added purchase and sales return functionality with inventory adjustments.',
-          'Added global search keyboard shortcuts, workflows, and scheduled tasks.',
-        ],
-      },
-      {
-        version: 'v1.2.0',
-        date: '2026-02-13',
-        notes: [
-          'Added project timeline management with phases and milestones.',
-          'Added FinanceOverview API endpoint and dark theme support across modules.',
-        ],
-      },
-    ],
-    downloadFileName: 'The.Planning.Bord_1.4.0_x64-setup.exe',
-    maxActivations: 5,
   },
   {
-    id: '2',
+    id: 'stockbill',
     slug: 'stockbill',
-    codename: 'MLX-02',
     name: 'StockBill',
-    tagline:
-      'Offline-first desktop stock-keeping, POS billing, Customer Khata, and Net Profit manager for shops.',
-    description:
-      'Local SQLite shop POS and inventory manager with batch/expiry tracking, barcode sticker sheets, split Cash/QR/Credit tenders, Customer Khata aging, and automated backups.',
+    shortSummary:
+      'Offline-first desktop inventory, POS billing, and Customer Khata manager built for retail shops and local merchants—keeps billing when internet drops.',
     longDescription:
-      'StockBill is an offline-first desktop stock-keeping and billing manager engineered for retail shops and distributors. Built on Electron, React, and a local SQLite database (`better-sqlite3`) with strict Owner vs. Desk Clerk role permissions, it handles fast POS sales with parked carts, split Cash/QR/Credit payments, VAT & Credit Notes, Cash Shift Z-Reports, 80mm thermal & A4 PDF receipts, Customer Khata aging statements, Supplier invoice settlements, Operating Expenses, and verified one-click SQLite backup & restore.',
-    category: 'Inventory & POS Billing',
+      'StockBill is an offline-first desktop POS and shop inventory manager built with TypeScript, Electron, Vite, and a local SQLite database. It includes fast counter billing, batch/expiry tracking, barcode sticker sheets, Customer Khata aging, and Owner vs. Desk Clerk controls.',
+    category: 'Retail POS & Shop Billing',
     status: 'available',
-    pricingModel: 'One-time',
-    startingPrice: '$39',
-    platforms: ['Desktop'],
-    version: 'v0.10.2',
-    repoUrl:
-      'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system',
+    billingModel: 'one-time',
+    platforms: stockbillPlatforms,
+    platformSummary: stockbillPlatformSummary,
     previewImage: '/screenshots/stockbill/dashboard.png',
-    previewVariant: 'stockbill',
     galleryImages: [
       {
         label: 'Owner Dashboard & Restock Alerts',
         src: '/screenshots/stockbill/dashboard.png',
-        variant: 'stockbill',
       },
       {
-        label: 'POS Sales, Split Tenders & Receipts',
+        label: 'POS Billing, Split Tenders & Receipts',
         src: '/screenshots/stockbill/sales.png',
-        variant: 'stockbill',
       },
       {
-        label: 'Inventory, Batch/Expiry & Barcodes',
+        label: 'Inventory, Batch/Expiry & Barcode Sheets',
         src: '/screenshots/stockbill/inventory.png',
-        variant: 'stockbill',
       },
       {
-        label: 'Suppliers & Payable Settlement',
+        label: 'Suppliers & Unpaid Bill Settlement',
         src: '/screenshots/stockbill/suppliers.png',
-        variant: 'stockbill',
       },
       {
-        label: 'Profit, Expenses & Stock Reports',
+        label: 'Profit, Operating Expenses & Reports',
         src: '/screenshots/stockbill/reports.png',
-        variant: 'stockbill',
       },
     ],
+    trialNote: TRIAL_EXPLANATION,
     highlights: [
       {
-        title: 'POS Sales, Returns & Cash Shifts',
+        title: 'POS Billing & Cash Shifts',
         description:
-          'Scan or pick items, park & resume carts locally, split Cash/QR/Credit tenders, process Credit Notes, and print 80mm thermal receipts, A4 PDFs, or Z-Reports.',
+          'Parked and held carts, split Cash / QR / Credit tenders, discounts & VAT, partial/full returns with Credit Notes, and printable end-of-shift Z-Reports.',
       },
       {
-        title: 'Batch/Expiry & Barcode Sheets',
+        title: 'Invoices, Receipts & Barcodes',
         description:
-          'Track cost, price, reorder levels, batch numbers, and expiry dates with CSV import, SQLite stock adjustments, and printable A4 SVG barcode sticker sheets.',
+          '80mm thermal counter receipts, A4 PDF customer invoices, and printable A4 SVG barcode sticker sheets for shelf labeling.',
       },
       {
-        title: 'Customer Khata & Supplier Ledger',
+        title: 'Stock, Batches & Expiry',
         description:
-          'Track customer credit receivables across 0-15d, 16-30d, and 30+d aging buckets, print date-range A4 Account Statements, and settle oldest unpaid supplier invoices first.',
+          'Track batch numbers and expiry dates, catch low stock with restock orders, and import catalogs via CSV.',
       },
       {
-        title: 'Owner vs Desk Clerk RBAC & Backups',
+        title: 'Customer Khata & Suppliers',
         description:
-          'Protect profit margins, supplier dues, and operating expenses behind Owner permissions with an immutable audit log and one-click verified SQLite backup & restore.',
-      },
-    ],
-    tiers: [
-      {
-        id: 'stockbill-shop',
-        name: 'Shop Single-Terminal',
-        price: '$39',
-        nprPrice: 'NPR 5,200',
-        billingLabel: 'One-time payment · 1 Shop / 2 Machines',
-        badge: 'Most Popular',
-        description:
-          'Full offline desktop StockBill license for Windows, macOS, or Linux.',
-        features: [
-          'Windows (.exe), macOS (.dmg) & Linux (.AppImage)',
-          'Unlimited products, sales, Khata & supplier ledgers',
-          '80mm thermal, A4 PDF & barcode sticker printing',
-          'Automated SQLite backup & GitHub Releases auto-updater',
-        ],
-        ctaLabel: 'Buy Shop License',
+          'Monitor credit receivables across 0-15d, 16-30d, and 30+d overdue aging buckets, print customer statements, and settle oldest unpaid supplier bills first.',
       },
       {
-        id: 'stockbill-multi',
-        name: 'Multi-Branch / Setup Pack',
-        price: '$89',
-        nprPrice: 'NPR 11,800',
-        billingLabel: 'One-time payment · Up to 5 Terminals',
+        title: 'Security & SQLite Backups',
         description:
-          'For multi-counter retail shops with guided CSV catalog import and printer setup.',
-        features: [
-          'Up to 5 shop terminal activations',
-          'Owner + Desk Clerk staff accounts & audit log',
-          'Guided thermal printer & barcode sheet setup',
-          'Priority onboarding via WhatsApp & Email',
-        ],
-        ctaLabel: 'Buy Multi-Terminal Pack',
+          'Owner vs. Desk Clerk (cashier) role controls hide wholesale cost and profit, lock for 30s after 5 bad logins, log actions immutably, and support SQLite backup/restore.',
       },
     ],
     specs: [
-      { label: 'Supported OS', value: 'Windows x64 (.exe), macOS Apple Silicon (.dmg), Linux (.AppImage)' },
-      { label: 'Database Engine', value: 'Local SQLite (better-sqlite3) with prepared statements & WAL backup' },
-      { label: 'Security & Roles', value: 'Context-isolated Electron sandbox, bcrypt hashes, Owner vs Desk Clerk RBAC' },
-      { label: 'Printing Support', value: 'A4 PDF invoices, 80mm thermal receipts, Z-Reports, A4 SVG barcode sheets' },
-      { label: 'Updates', value: 'Built-in GitHub Releases auto-updater' },
+      {
+        label: 'Architecture',
+        value: 'TypeScript + Electron + Vite + Local SQLite Database',
+      },
+      {
+        label: 'License Model',
+        value: 'One-time perpetual license + 12 months of updates (renewable)',
+      },
+      {
+        label: 'Seats',
+        value: 'Standard (2 computers) or Pack (5 computers)',
+      },
+      {
+        label: 'Access & Security',
+        value: 'Owner vs. Desk Clerk RBAC, 30s lockout after 5 bad logins, immutable audit log',
+      },
+      {
+        label: 'Printing & Labels',
+        value: '80mm thermal counter receipts, A4 PDF invoices, A4 SVG barcode sticker sheets',
+      },
     ],
     faq: [
       {
-        question: 'Does StockBill work without internet at my shop counter?',
+        question: 'Does StockBill keep billing when counter internet disconnects?',
         answer:
-          'Yes. StockBill stores everything in a local SQLite database on your computer and requires zero internet connection for billing, inventory, Khata, or printing.',
+          'Yes. StockBill stores your catalog, sales, Customer Khata, and Cash Shifts in a local SQLite database on your machine so billing and receipt printing keep working offline.',
       },
       {
-        question: 'Can my cashier see my purchase cost or net profit?',
+        question: 'Can my Desk Clerk see my purchase cost or shop profit?',
         answer:
-          'No. Desk Clerk accounts can bill customers and check selling prices/stock quantities, while cost prices, profit margins, supplier dues, and operating expenses are restricted to the Owner role.',
+          'No. The Desk Clerk (cashier) role can run POS billing and check retail prices/stock without accessing wholesale purchase cost, profit reports, supplier settlements, or owner settings.',
+      },
+      {
+        question: 'What does the one-time license include?',
+        answer:
+          'Perpetual use of the version you purchase on the number of computers included in your plan (2 or 5), plus 12 months of updates. After 12 months, you can keep using that version forever or renew updates optionally.',
       },
     ],
-    downloads: [
-      {
-        os: 'Windows x64 (NSIS Setup)',
-        fileName: 'StockBill-0.10.2-win-x64.exe',
-        size: '89.5 MB',
-        sha256: 'release-v0.10.2-win-x64',
-        downloadUrl:
-          'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system/releases/download/v0.10.2/StockBill-0.10.2-win-x64.exe',
-      },
-      {
-        os: 'macOS Apple Silicon (DMG)',
-        fileName: 'StockBill-0.10.2-mac-arm64.dmg',
-        size: '107.3 MB',
-        sha256: 'release-v0.10.2-mac-arm64',
-        downloadUrl:
-          'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system/releases/download/v0.10.2/StockBill-0.10.2-mac-arm64.dmg',
-      },
-      {
-        os: 'Linux x86_64 (AppImage)',
-        fileName: 'StockBill-0.10.2-linux-x86_64.AppImage',
-        size: '116.8 MB',
-        sha256: 'release-v0.10.2-linux-x86_64',
-        downloadUrl:
-          'https://github.com/Mainali1/StockBill-Stock-inventory-billing-system/releases/download/v0.10.2/StockBill-0.10.2-linux-x86_64.AppImage',
-      },
-    ],
-    changelog: [
-      {
-        version: 'v0.10.2',
-        date: '2026-12-14',
-        notes: [
-          'Maintenance and release stability update across Windows, macOS, and Linux installers.',
-          'Includes full Khata aging buckets, split Cash/QR/Credit tenders, and Cash Shift Z-Reports.',
-        ],
-      },
-      {
-        version: 'v0.10.1',
-        date: '2026-12-12',
-        notes: [
-          'Updated packaged auto-updater metadata and verified SQLite backup/restore checks.',
-        ],
-      },
-      {
-        version: 'v0.10.0',
-        date: '2026-12-11',
-        notes: [
-          'Added Cash Shifts & Z-Reports, Operating Expenses ledger, Credit Notes, and Staff Activity Audit Log.',
-        ],
-      },
-    ],
-    downloadFileName: 'StockBill-0.10.2-win-x64.exe',
-    maxActivations: 2,
+  },
+]
+
+export const COMPARISON_ROWS: ComparisonMetric[] = [
+  {
+    dimension: 'Best For',
+    stockbillValue: 'Retail Shop & Counter POS',
+    planningBordValue: 'Multi-Department SME / Manufacturing / Services',
+  },
+  {
+    dimension: 'Pricing Model',
+    stockbillValue: 'One-time (perpetual use, 12 mo updates)',
+    planningBordValue: 'Monthly or annual subscription (annual = 10 mo)',
+  },
+  {
+    dimension: 'Accounting Depth',
+    stockbillValue: 'Shop Khata, VAT & Cash Shift Z-Reports',
+    planningBordValue: 'Full General Ledger, COA & Balanced Journals',
+  },
+  {
+    dimension: 'Unique Workflows',
+    stockbillValue: '80mm Thermal Receipts, Barcodes & Batch Expiry',
+    planningBordValue: 'BOM Trees, Gantt Projects, CRM Kanban & HR',
+  },
+  {
+    dimension: 'Data Storage',
+    stockbillValue: 'Local SQLite + Backup & Restore',
+    planningBordValue: 'Local Loopback Workspace (127.0.0.1)',
+  },
+  {
+    dimension: 'After Trial / Expiry',
+    stockbillValue: 'Read-only until activated; data exportable',
+    planningBordValue: 'Read-only after expiry; data exportable',
   },
 ]
 
 export const GENERAL_FAQS: ProductFaq[] = [
   {
-    question: 'What software does Modullex currently sell?',
-    answer:
-      'Modullex currently distributes two desktop products built in-house: The Planning Bord (ApexTek ERP) for organizations and StockBill for retail shop inventory, POS billing, and Customer Khata.',
+    question: 'How does the 14-day free trial work?',
+    answer: TRIAL_EXPLANATION,
   },
   {
-    question: 'Do The Planning Bord and StockBill run offline?',
+    question: 'What happens if the internet goes down at our shop or office?',
     answer:
-      'Yes. Both applications are packaged as standalone Electron desktop apps with local storage (embedded local Express loopback in The Planning Bord and local SQLite in StockBill), so daily operations never depend on internet uptime.',
+      'Both StockBill and The Planning Bord keep running offline for daily work. StockBill writes to a local SQLite database, and The Planning Bord uses an embedded local loopback workspace (127.0.0.1).',
   },
   {
-    question: 'Which operating systems are supported?',
+    question: 'How do one-time licenses differ from subscriptions?',
     answer:
-      'The Planning Bord ships for Windows x64 (.exe and .msi). StockBill ships for Windows x64 (.exe), macOS Apple Silicon (.dmg), and Linux x86_64 (.AppImage).',
+      'StockBill is sold one-time: you get perpetual use of your installed version on 2 or 5 computers plus 12 months of updates (renewable). The Planning Bord is a monthly or annual subscription (annual = 10 months); if it lapses, the app enters read-only mode and your data stays exportable.',
   },
   {
-    question: 'Which local and global payment methods are supported?',
+    question: 'How are Nepal (NPR) and international (USD) orders fulfilled?',
     answer:
-      'Nepalese buyers can pay in NPR via eSewa, Khalti, Fonepay, or ConnectIPS, and international buyers can pay in USD via Visa, Mastercard, or Paddle.',
+      'International USD orders are processed by Paddle as merchant of record; your license key is delivered by email after Paddle confirms payment. Nepal NPR orders (eSewa, Khalti, Fonepay QR, or bank/ConnectIPS) are verified manually against our receiving account before a license key is issued and emailed.',
   },
   {
-    question: 'How do software updates and refunds work?',
+    question: 'How do I move a license to another computer or request a new key?',
     answer:
-      'Both apps include built-in GitHub Releases auto-updaters. Purchases include a 48-hour refund window if the software does not fit your workflow—email hello@modulifyr.com with your order ID.',
+      'Deactivate the license from inside the app on the old computer to free its seat. If you lost your key, sign in to My Account using your email code to request a new key—your old key is revoked automatically and the new key is sent by email.',
   },
   {
-    question: 'Can Modulifyr help install or migrate our existing catalog?',
+    question: 'Which printers and barcode scanners work with StockBill?',
     answer:
-      'Yes. Both apps support CSV data imports, and Modulifyr provides optional guided installation, barcode/thermal printer setup, and team onboarding via our Contact page.',
+      'StockBill supports standard 80mm thermal counter printers for receipts and Z-Reports, regular A4 printers for PDF invoices and Khata statements, A4 SVG barcode sticker sheets, and standard USB/Bluetooth barcode scanners.',
   },
 ]
 
 export function getProductBySlug(slug: string): Product | undefined {
-  return PRODUCTS.find((product) => product.slug === slug)
+  const normalized = normalizeProductSlug(slug)
+  if (!normalized) return undefined
+  return PRODUCTS.find((product) => product.slug === normalized)
 }
 
-export function getProductByPriceId(priceId: string): Product | undefined {
-  return PRODUCTS.find(
-    (product) =>
-      product.paddlePriceId === priceId ||
-      product.tiers.some((tier) => tier.paddlePriceId === priceId)
-  )
+export function getProductName(slug: ProductSlug): string {
+  return PRODUCTS.find((p) => p.slug === slug)?.name ?? slug
+}
+
+export function buildWhatsAppOrderUrl(message: string): string | null {
+  const num = getWhatsAppNumber()
+  if (!num) return null
+  return `https://wa.me/${num}?text=${encodeURIComponent(message)}`
 }

@@ -3,33 +3,37 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Sun, Moon, Menu, X, ArrowUpRight } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { Sun, Moon, Menu, X } from 'lucide-react'
+import { useState, useSyncExternalStore } from 'react'
+import { useCurrency } from '@/components/CurrencyProvider'
 
 const NAV_LINKS = [
   { href: '/products', label: 'Products' },
-  { href: '/#models', label: 'Pricing' },
-  { href: 'https://modulifyr.com', label: 'Modulifyr', external: true },
+  { href: '/demos', label: 'Compare' },
+  { href: '/#models', label: 'Licensing' },
+  { href: '/account', label: 'My Account' },
   { href: '/contact', label: 'Contact' },
 ]
+
+const noopSubscribe = () => () => {}
 
 export default function Nav() {
   const pathname = usePathname()
   const { setTheme, resolvedTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    setDrawerOpen(false)
-  }, [pathname])
+  const { currency, setCurrency } = useCurrency()
+  const mounted = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  )
+  const [drawerOpenPath, setDrawerOpenPath] = useState<string | null>(null)
+  const drawerOpen = drawerOpenPath === pathname
 
   function isActive(href: string) {
-    if (href.startsWith('http') || href.startsWith('/#')) return false
-    if (href === '/products') return pathname === '/products' || pathname.startsWith('/products/')
+    if (href.startsWith('/#')) return false
+    if (href === '/products') {
+      return pathname === '/products' || pathname.startsWith('/products/')
+    }
     return pathname === href
   }
 
@@ -38,42 +42,39 @@ export default function Nav() {
       <div className="nav-inner">
         <Link href="/" className="nav-brand">
           <span className="nav-wordmark">Modullex</span>
-          <span className="nav-badge">by Modulifyr</span>
         </Link>
 
         <nav className="nav-links" aria-label="Primary Navigation">
-          {NAV_LINKS.map((item) =>
-            item.external ? (
-              <a
-                key={item.href}
-                href={item.href}
-                className="nav-link"
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-              >
-                {item.label}
-                <ArrowUpRight size={12} aria-hidden="true" />
-              </a>
-            ) : (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-link${isActive(item.href) ? ' nav-link--active' : ''}`}
-              >
-                {item.label}
-              </Link>
-            )
-          )}
+          {NAV_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`nav-link${isActive(item.href) ? ' nav-link--active' : ''}`}
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="nav-actions">
-          <Link
-            href="/account"
-            className={`nav-portal-link${pathname === '/account' ? ' nav-portal-link--active' : ''}`}
-          >
-            Portal
-          </Link>
+          <div className="currency-toggle" role="group" aria-label="Currency selector">
+            <button
+              type="button"
+              className={`currency-btn${currency === 'NPR' ? ' currency-btn--active' : ''}`}
+              onClick={() => setCurrency('NPR')}
+              aria-pressed={currency === 'NPR'}
+            >
+              NPR
+            </button>
+            <button
+              type="button"
+              className={`currency-btn${currency === 'USD' ? ' currency-btn--active' : ''}`}
+              onClick={() => setCurrency('USD')}
+              aria-pressed={currency === 'USD'}
+            >
+              USD
+            </button>
+          </div>
 
           <button
             type="button"
@@ -89,7 +90,7 @@ export default function Nav() {
           </button>
 
           <Link href="/products" className="nav-cta">
-            Browse Store →
+            Products →
           </Link>
 
           <button
@@ -97,7 +98,7 @@ export default function Nav() {
             className="nav-menu-btn"
             aria-label={drawerOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen((prev) => !prev)}
+            onClick={() => setDrawerOpenPath(drawerOpen ? null : pathname)}
           >
             {drawerOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
@@ -107,39 +108,16 @@ export default function Nav() {
       {drawerOpen && (
         <div className="mobile-drawer">
           <nav className="mobile-drawer-links" aria-label="Mobile Navigation">
-            {NAV_LINKS.map((item) =>
-              item.external ? (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="mobile-drawer-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span>{item.label}</span>
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </a>
-              ) : (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`mobile-drawer-link${isActive(item.href) ? ' mobile-drawer-link--active' : ''}`}
-                >
-                  <span>{item.label}</span>
-                  <span>→</span>
-                </Link>
-              )
-            )}
-            <Link
-              href="/account"
-              className={`mobile-drawer-link${pathname === '/account' ? ' mobile-drawer-link--active' : ''}`}
-            >
-              <span>License Portal</span>
-              <span>→</span>
-            </Link>
-            <Link href="/products" className="btn-primary btn-block" style={{ marginTop: '6px' }}>
-              Browse Store →
-            </Link>
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`mobile-drawer-link${isActive(item.href) ? ' mobile-drawer-link--active' : ''}`}
+              >
+                <span>{item.label}</span>
+                <span>→</span>
+              </Link>
+            ))}
           </nav>
         </div>
       )}

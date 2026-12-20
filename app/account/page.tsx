@@ -4,8 +4,9 @@ import Footer from '@/components/Footer'
 import AccountDashboard from '@/components/AccountDashboard'
 
 export const metadata: Metadata = {
-  title: 'License Portal',
-  description: 'Retrieve your Modullex software purchases, license keys, and installer details.',
+  title: 'My Account',
+  description:
+    'Sign in with a 6-digit email code to check orders, view activated computers, download installers, and request a replacement key.',
   robots: { index: false, follow: false },
 }
 

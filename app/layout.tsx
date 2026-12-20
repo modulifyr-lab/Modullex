@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Syne, DM_Sans, JetBrains_Mono } from 'next/font/google'
-import PaddleProvider from '@/components/PaddleProvider'
 import { ThemeProvider } from '@/components/ThemeProvider'
+import { CurrencyProvider } from '@/components/CurrencyProvider'
 import { BASE_URL } from '@/lib/data'
 import './globals.css'
 
@@ -32,12 +32,12 @@ export const metadata: Metadata = {
     template: '%s | Modullex',
   },
   description:
-    'Modullex is the commercial software division of Modulifyr. Ready-to-deploy tools built in-house with transparent licensing, direct ownership, and zero agency timelines.',
+    'Desktop software by Modulifyr — StockBill (one-time retail POS & Khata) and The Planning Bord (desktop ERP subscription). 14-day free trial included.',
   metadataBase: new URL(BASE_URL),
   openGraph: {
     title: 'Modullex — Software Off the Shelf by Modulifyr',
     description:
-      'Ready-to-deploy tools built in-house—transparent licensing, direct ownership, zero agency timelines.',
+      'Desktop software with a 14-day free trial. StockBill (one-time) and The Planning Bord (subscription).',
     siteName: 'Modullex',
     url: BASE_URL,
     type: 'website',
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Modullex — Software Off the Shelf by Modulifyr',
     description:
-      'Ready-to-deploy tools built in-house—transparent licensing, direct ownership, zero agency timelines.',
+      'Desktop software with a 14-day free trial. StockBill (one-time) and The Planning Bord (subscription).',
   },
   robots: { index: true, follow: true },
 }
@@ -74,8 +74,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          <PaddleProvider />
-          {children}
+          <CurrencyProvider>{children}</CurrencyProvider>
         </ThemeProvider>
       </body>
     </html>

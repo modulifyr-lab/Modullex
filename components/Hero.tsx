@@ -8,10 +8,7 @@ export default function Hero() {
         <div className="hero-split">
           <div className="hero-left">
             <div className="hero-eyebrow">
-              <span className="eyebrow-dot" aria-hidden="true" />
-              <span className="eyebrow-text">
-                MODULLEX · INDEPENDENT SOFTWARE STUDIO
-              </span>
+              <span className="eyebrow-text">MODULLEX · BY MODULIFYR</span>
             </div>
 
             <h1 className="hero-headline">
@@ -21,32 +18,32 @@ export default function Hero() {
             </h1>
 
             <p className="hero-body">
-              Modullex is the commercial software division of Modulifyr. Ready-to-deploy
-              desktop software built in-house—transparent licensing, direct ownership,
-              and zero agency timelines.
+              Desktop software for retail shops and growing teams. Try either product free
+              for 14 days—after the trial, your records stay viewable, printable, and
+              exportable in read-only mode until you activate a license.
             </p>
 
             <div className="hero-ctas">
-              <Link href="/products" className="btn-primary">
-                Explore Products →
+              <Link href="/#products" className="btn-primary">
+                Download free trial
               </Link>
-              <Link href="/account" className="btn-ghost">
-                License Portal
+              <Link href="/demos" className="btn-ghost">
+                Compare products
               </Link>
             </div>
 
             <div className="hero-trust-grid">
               <div className="trust-cell">
-                <div className="trust-title">Offline-First</div>
-                <div className="trust-sub">Local SQLite &amp; Loopback</div>
+                <div className="trust-title">14-day</div>
+                <div className="trust-sub">Free trial included</div>
               </div>
               <div className="trust-cell">
-                <div className="trust-title">Desktop Ready</div>
-                <div className="trust-sub">Windows · macOS · Linux</div>
+                <div className="trust-title">Local</div>
+                <div className="trust-sub">Runs offline on desktop</div>
               </div>
               <div className="trust-cell">
                 <div className="trust-title">NPR + USD</div>
-                <div className="trust-sub">Local &amp; Global Payments</div>
+                <div className="trust-sub">One-time or subscription</div>
               </div>
             </div>
           </div>

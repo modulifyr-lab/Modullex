@@ -1,47 +1,17 @@
 import Link from 'next/link'
-
-const MODELS = [
-  {
-    color: '#f5b52e',
-    name: 'One-Time Purchase',
-    desc: 'Pay once and own your license permanently. Built for local-first desktop software that delivers full value upfront without recurring rent.',
-    bullets: [
-      'Permanent license key with offline support',
-      'Minor & security updates included',
-      'Zero forced cloud subscriptions',
-    ],
-  },
-  {
-    color: '#ef4444',
-    name: 'Subscription',
-    desc: 'Predictable monthly or annual plans for software powered by continuous multi-region infrastructure, active monitoring, and real-time sync.',
-    bullets: [
-      'Transparent flat team pricing',
-      'Cancel or switch tiers anytime',
-      'Hosted uptime & alert delivery included',
-    ],
-  },
-  {
-    color: '#2fb8c8',
-    name: 'Freemium',
-    desc: 'Start immediately with a capable free-forever core tier. Upgrade only when your team needs automation, diffs, or extended capacity.',
-    bullets: [
-      'Core workflows free permanently',
-      'No credit card or login to evaluate',
-      'Clear one-click Pro unlock when ready',
-    ],
-  },
-]
-
-const PAYMENT_RAILS = [
-  'eSewa',
-  'Khalti',
-  'Fonepay',
-  'ConnectIPS',
-  'Visa / Mastercard (USD)',
-]
+import { CLAIMS } from '@/lib/claims'
+import { getPublicNprGateways, getTaxConfig } from '@/lib/config'
 
 export default function Models() {
+  const nprGateways = getPublicNprGateways()
+  const tax = getTaxConfig()
+  const paddleConfigured = Boolean((process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '').trim())
+
+  const acceptedPayments = [
+    ...nprGateways.map((g) => g.label),
+    ...(paddleConfigured ? ['Cards (USD via Paddle)'] : []),
+  ]
+
   return (
     <section className="models" id="models">
       <div className="container">
@@ -49,34 +19,72 @@ export default function Models() {
         <h2 className="section-title">How Modullex software is licensed</h2>
 
         <div className="model-grid">
-          {MODELS.map((m) => (
-            <div className="mcard" key={m.name}>
-              <div className="mcard-bar" style={{ background: m.color }} />
-              <h3 className="mcard-name">{m.name}</h3>
-              <p className="mcard-desc">{m.desc}</p>
-              <ul className="mcard-list">
-                {m.bullets.map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className="mcard">
+            <div className="mcard-bar" style={{ background: '#f5b52e' }} />
+            <h3 className="mcard-name">StockBill — One-Time License</h3>
+            <p className="mcard-desc">
+              Pay once for perpetual use of the version you purchase on 2 or 5 computers.
+              Includes 12 months of updates, renewable optionally after year one.
+            </p>
+            <ul className="mcard-list">
+              <li>Standard: 2 computers · Pack: 5 computers</li>
+              <li>Perpetual use of installed version</li>
+              <li>14-day free trial before purchasing</li>
+            </ul>
+          </div>
+
+          <div className="mcard">
+            <div className="mcard-bar" style={{ background: '#2fb8c8' }} />
+            <h3 className="mcard-name">The Planning Bord — Subscription</h3>
+            <p className="mcard-desc">
+              Monthly or annual subscription across Single, Pro, and Enterprise tiers.
+              Annual billing equals 10 months.
+            </p>
+            <ul className="mcard-list">
+              <li>Active editing while subscription is paid</li>
+              <li>Read-only mode after expiry — data stays exportable</li>
+              <li>14-day free trial before subscribing</li>
+            </ul>
+          </div>
+
+          <div className="mcard">
+            <div className="mcard-bar" style={{ background: '#ef4444' }} />
+            <h3 className="mcard-name">Trial &amp; Data Safety</h3>
+            <p className="mcard-desc">
+              Every download starts with a 14-day free trial. Without an active license
+              after day 14, the app switches to read-only while keeping your data accessible.
+            </p>
+            <ul className="mcard-list">
+              <li>Records stay viewable, printable, and exportable</li>
+              <li>No forced cloud storage for daily shop/office work</li>
+              {CLAIMS.guidedSetup && <li>Optional setup assistance available on request</li>}
+            </ul>
+          </div>
         </div>
 
         <div className="payment-strip">
           <div className="payment-strip-left">
-            <span className="payment-label">Accepted Payments</span>
+            <span className="payment-label">
+              {acceptedPayments.length > 0 ? 'Available Payments' : 'Payment Rails'}
+            </span>
             <div className="payment-badges">
-              {PAYMENT_RAILS.map((rail) => (
-                <span key={rail} className="payment-badge">
-                  {rail}
-                </span>
-              ))}
+              {acceptedPayments.length > 0 ? (
+                acceptedPayments.map((rail) => (
+                  <span key={rail} className="payment-badge">
+                    {rail}
+                  </span>
+                ))
+              ) : (
+                <span className="payment-badge">NPR manual verification &amp; USD via Paddle</span>
+              )}
             </div>
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              {tax.label}
+            </span>
           </div>
 
           <Link href="/terms#licensing" className="payment-terms-link">
-            48-hour refund window &amp; licensing terms →
+            Licensing &amp; refund policy →
           </Link>
         </div>
       </div>

@@ -1,129 +1,92 @@
 import { NextRequest, NextResponse } from 'next/server'
-import nodemailer from 'nodemailer'
-import type { ApiResponse, ContactPayload } from '@/lib/types'
-
-const ipLimits = new Map<string, { count: number; windowStart: number }>()
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now()
-  const entry = ipLimits.get(ip)
-  if (!entry || now - entry.windowStart > 60_000) {
-    ipLimits.set(ip, { count: 1, windowStart: now })
-    return false
-  }
-  if (entry.count >= 5) return true
-  entry.count++
-  return false
-}
-
-function getClientIp(req: NextRequest): string {
-  return (
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    'unknown'
-  )
-}
-
-const VALID_TOPICS: ContactPayload['topic'][] = [
-  'Licensing',
-  'Support',
-  'Custom Setup',
-]
+import { getStore } from '@/lib/db'
+import { escapeHtml, getOwnerAlertRecipients, sendEmail } from '@/lib/email'
+import { contactSchema, getClientIp, hashForKey, logError } from '@/lib/security'
+import type { ApiResponse } from '@/lib/types'
 
 export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse>> {
   try {
     const ip = getClientIp(req)
-    if (isRateLimited(ip)) {
+    const store = getStore()
+
+    const allowed = await store.checkRateLimit(`contact:ip:${hashForKey(ip)}`, 6, 300)
+    if (!allowed) {
       return NextResponse.json(
-        { success: false, message: 'Too many requests. Please wait a minute.' },
+        { success: false, message: 'Too many requests. Please wait a few minutes.' },
         { status: 429 }
       )
     }
 
-    const body = (await req.json().catch(() => null)) as Partial<ContactPayload> | null
-    const name = (body?.name ?? '').trim()
-    const email = (body?.email ?? '').trim().toLowerCase()
-    const topic = body?.topic
-    const message = (body?.message ?? '').trim()
-
-    if (!name || name.length < 2) {
+    const rawBody = await req.json().catch(() => null)
+    const parsed = contactSchema.safeParse(rawBody)
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: 'Please enter your name.' },
+        { success: false, message: parsed.error.issues[0]?.message ?? 'Invalid request details.' },
         { status: 400 }
       )
     }
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      return NextResponse.json(
-        { success: false, message: 'Please enter a valid email address.' },
-        { status: 400 }
-      )
-    }
+    const { name, email, phone, businessName, product, topic, message } = parsed.data
 
-    if (!topic || !VALID_TOPICS.includes(topic)) {
-      return NextResponse.json(
-        { success: false, message: 'Please select a valid topic.' },
-        { status: 400 }
-      )
-    }
-
-    if (!message || message.length < 10) {
-      return NextResponse.json(
-        { success: false, message: 'Please enter a message (at least 10 characters).' },
-        { status: 400 }
-      )
-    }
-
-    const smtpConfigured = Boolean(
-      process.env.SMTP_HOST &&
-        process.env.SMTP_USER &&
-        process.env.SMTP_PASS &&
-        process.env.NOTIFY_EMAIL
-    )
-
-    if (smtpConfigured) {
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT ?? 587),
-        secure: process.env.SMTP_SECURE === 'true',
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      })
-
-      await transporter.sendMail({
-        from: `"Modullex by Modulifyr" <${process.env.SMTP_USER}>`,
-        replyTo: email,
-        to: process.env.NOTIFY_EMAIL,
-        subject: `[Modullex · ${topic}] Inquiry from ${name}`,
-        text: [
-          `Topic: ${topic}`,
-          `Name:  ${name}`,
-          `Email: ${email}`,
-          `IP:    ${ip}`,
-          '',
-          'Message:',
-          message,
-        ].join('\n'),
-      })
-    } else {
-      console.warn('[contact] SMTP not configured — inquiry received:', {
+    await store
+      .saveContactSubmission({
         name,
-        email,
+        email: email || null,
+        phone: phone || null,
+        business_name: businessName || null,
+        product: product || null,
         topic,
+        message,
+      })
+      .catch(() => undefined)
+
+    const recipients = getOwnerAlertRecipients()
+    if (recipients.length > 0) {
+      const text = [
+        `Topic: ${topic}`,
+        `Name: ${name}`,
+        email ? `Email: ${email}` : null,
+        phone ? `Phone/WA: ${phone}` : null,
+        businessName ? `Business: ${businessName}` : null,
+        product ? `Product: ${product}` : null,
+        '',
+        'Details:',
+        message,
+      ]
+        .filter(Boolean)
+        .join('\n')
+
+      const html = `<div style="font-family:Inter,Arial,sans-serif;padding:20px;background:#121212;color:#f5f5f5;">
+        <h2 style="margin:0 0 12px;color:#f5b52e;">Contact Request · ${escapeHtml(topic)}</h2>
+        <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+        ${email ? `<p><strong>Email:</strong> ${escapeHtml(email)}</p>` : ''}
+        ${phone ? `<p><strong>Phone:</strong> ${escapeHtml(phone)}</p>` : ''}
+        ${businessName ? `<p><strong>Business:</strong> ${escapeHtml(businessName)}</p>` : ''}
+        ${product ? `<p><strong>Product:</strong> ${escapeHtml(product)}</p>` : ''}
+        <p style="white-space:pre-wrap;margin-top:16px;">${escapeHtml(message)}</p>
+      </div>`
+
+      await sendEmail({
+        to: recipients,
+        replyTo: email || undefined,
+        subject: `[Modullex · ${topic}] ${product ? `${product} — ` : ''}${name}`,
+        text,
+        html,
       })
     }
 
     return NextResponse.json(
       {
         success: true,
-        message: 'Message received. A Modulifyr engineer will reply within 1 business day.',
+        message:
+          topic === 'License Recovery'
+            ? 'Recovery request received. We will verify your purchase and follow up by email.'
+            : 'Message received. Our team will reply directly.',
       },
       { status: 200 }
     )
   } catch (err) {
-    console.error('[contact] Error:', err)
+    logError('contact.error', { error: err instanceof Error ? err.message : 'unknown' })
     return NextResponse.json(
       { success: false, message: 'Server error. Please try again later.' },
       { status: 500 }

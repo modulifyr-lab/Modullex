@@ -2,23 +2,11 @@
 // Modullex — Storefront Types
 // ─────────────────────────────────────────────
 
-export type Platform = 'Desktop' | 'Web' | 'Mobile'
-export type PricingModel = 'Freemium' | 'One-time' | 'Subscription'
-export type ProductStatus = 'available' | 'beta' | 'upcoming'
-export type PreviewVariant = 'erp' | 'stockbill'
+import type { BillingInterval, BillingModel, PlanCode, ProductSlug } from './pricing'
 
-export interface ProductTier {
-  id: string
-  name: string
-  price: string
-  nprPrice?: string
-  billingLabel: string
-  badge?: string
-  description: string
-  features: string[]
-  paddlePriceId?: string
-  ctaLabel: string
-}
+export type CurrencyCode = 'NPR' | 'USD'
+export type OperatingSystem = 'Windows' | 'macOS' | 'Linux'
+export type ProductStatus = 'available' | 'beta'
 
 export interface ProductSpec {
   label: string
@@ -30,54 +18,37 @@ export interface ProductFaq {
   answer: string
 }
 
-export interface ProductDownload {
-  os: string
-  fileName: string
-  size: string
-  sha256: string
-  downloadUrl?: string
-}
-
-export interface ProductChangelogEntry {
-  version: string
-  date: string
-  notes: string[]
+export interface ProductScreenshot {
+  label: string
+  src: string
 }
 
 export interface Product {
   id: string
-  slug: string
-  codename: string
+  slug: ProductSlug
   name: string
-  tagline: string
-  description: string
+  shortSummary: string
   longDescription: string
   category: string
   status: ProductStatus
-  pricingModel: PricingModel
-  startingPrice: string
-  platforms: Platform[]
-  version: string
-  repoUrl: string
-  previewImage?: string
-  previewVariant: PreviewVariant
-  galleryImages: {
-    label: string
-    src?: string
-    variant: PreviewVariant
-  }[]
+  billingModel: BillingModel
+  platforms: OperatingSystem[]
+  platformSummary: string
+  previewImage: string
+  galleryImages: ProductScreenshot[]
   highlights: {
     title: string
     description: string
   }[]
-  tiers: ProductTier[]
   specs: ProductSpec[]
   faq: ProductFaq[]
-  downloads: ProductDownload[]
-  changelog: ProductChangelogEntry[]
-  paddlePriceId?: string
-  downloadFileName?: string
-  maxActivations?: number
+  trialNote: string
+}
+
+export interface ComparisonMetric {
+  dimension: string
+  stockbillValue: string
+  planningBordValue: string
 }
 
 export interface ApiResponse {
@@ -90,44 +61,65 @@ export interface WaitlistPayload {
   productCode?: string
 }
 
+export type ContactTopic =
+  | 'Licensing'
+  | 'Support'
+  | 'Custom Setup'
+  | 'Trial Installer'
+  | 'Live Walkthrough'
+  | 'License Recovery'
+
 export interface ContactPayload {
   name: string
   email: string
-  topic: 'Licensing' | 'Support' | 'Custom Setup'
+  topic: ContactTopic
   message: string
+  phone?: string
+  businessName?: string
+  product?: string
 }
 
-export type PaymentMethod =
-  | 'paddle-usd'
-  | 'esewa'
-  | 'khalti'
-  | 'fonepay'
-  | 'connectips'
-  | 'free-tier'
+export type OrderStatus =
+  | 'pending_payment'
+  | 'active'
+  | 'rejected'
+  | 'fulfilment_failed'
+  | 'past_due'
+  | 'canceled'
+  | 'revoked'
 
-export interface CheckoutPayload {
-  productId: string
-  tierId: string
-  customerEmail: string
-  customerName: string
-  paymentMethod: PaymentMethod
-  paymentReference?: string
-}
+export type PaymentMethod = 'esewa' | 'khalti' | 'fonepay' | 'bank' | 'paddle'
 
-export interface CheckoutResponse {
-  success: boolean
-  message: string
-  order?: Order
-}
-
-// ── Orders (stored after checkout or Paddle webhook fires) ──────────────────
-export interface Order {
+export interface OrderRecord {
   id: string
-  productId: string
-  productCodename: string
-  orderId: string
-  customerEmail: string
-  status: 'active' | 'refunded' | 'revoked'
-  createdAt: string
-  licenseKey?: string
+  external_ref: string
+  product_slug: ProductSlug
+  plan_code: PlanCode
+  billing_model: BillingModel
+  billing_interval: BillingInterval
+  seats: number
+  status: OrderStatus
+  amount: number
+  currency: CurrencyCode
+  payment_method: PaymentMethod
+  payment_reference: string | null
+  customer_name: string
+  customer_email: string
+  business_name: string | null
+  phone: string | null
+  license_id: string | null
+  key_last4: string | null
+  expires_at: string | null
+  updates_until: string | null
+  paddle_transaction_id: string | null
+  paddle_subscription_id: string | null
+  paddle_customer_id: string | null
+  paddle_price_id: string | null
+  rejection_reason: string | null
+  fulfilment_error: string | null
+  is_founding: boolean
+  created_at: string
+  updated_at: string
+  approved_at: string | null
+  approved_by: string | null
 }

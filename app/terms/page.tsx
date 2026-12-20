@@ -1,14 +1,17 @@
 import type { Metadata } from 'next'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
+import { getLegalConfig } from '@/lib/config'
 
 export const metadata: Metadata = {
   title: 'Terms & Licensing',
   description:
-    'Terms of use, software licensing summary, and refund policy for Modullex by Modulifyr.',
+    'Terms of use separating one-time licenses (StockBill) from subscriptions (The Planning Bord), free trial behavior, and refund rules.',
 }
 
 export default function TermsPage() {
+  const legal = getLegalConfig()
+
   return (
     <>
       <Nav />
@@ -18,8 +21,8 @@ export default function TermsPage() {
             <div className="section-tag">Legal</div>
             <h1 className="page-title">Terms of Use &amp; Licensing</h1>
             <p className="page-subtitle">
-              Clear licensing terms, permanent ownership guarantees, and our 48-hour
-              refund window for Modullex software.
+              Clear terms separating one-time desktop licenses from monthly or annual
+              subscriptions.
             </p>
           </div>
         </section>
@@ -27,49 +30,85 @@ export default function TermsPage() {
         <section className="legal-page">
           <div className="container">
             <div className="legal-body">
+              <div
+                style={{
+                  padding: '14px 16px',
+                  border: '1px solid var(--accent-amber)',
+                  background: 'var(--surface-2)',
+                  fontSize: '13px',
+                  color: 'var(--text-secondary)',
+                  marginBottom: '28px',
+                  lineHeight: 1.6,
+                }}
+              >
+                <strong style={{ color: 'var(--accent-amber)' }}>
+                  Developer / owner notice:
+                </strong>{' '}
+                Review these draft terms with a lawyer and accountant before public launch
+                to confirm entity details, tax wording, Paddle merchant-of-record
+                alignment, refund window, and governing law.
+              </div>
+
               <div className="legal-section" id="licensing">
-                <h2>License Grant &amp; Permanent Ownership</h2>
+                <h2>1. One-Time License (StockBill)</h2>
                 <p>
-                  Products sold under the One-Time Purchase model grant a permanent,
-                  non-transferable license for the stated number of machine activations.
-                  There are no recurring fees or forced annual renewals—minor and security
-                  updates for that major release are included at no extra cost.
+                  StockBill is sold under a one-time license for the number of computers
+                  included in your plan (Standard: 2 computers; Pack: 5 computers). You
+                  receive perpetual use of the version licensed at purchase plus 12 months
+                  of software updates. After 12 months, you may keep using that version
+                  perpetually or optionally renew update access.
                 </p>
               </div>
 
               <div className="legal-section">
-                <h2>Freemium &amp; Subscription Products</h2>
+                <h2>2. Subscription License (The Planning Bord)</h2>
                 <p>
-                  Freemium tools include a permanent free core tier with optional paid
-                  upgrades. Subscription services (such as hosted multi-region monitoring)
-                  are billed monthly or annually and may be cancelled anytime before the
-                  next billing cycle.
+                  The Planning Bord is licensed on a monthly or annual subscription (annual
+                  billing equals 10 months) and is NOT a perpetual ownership license. You
+                  have active editing access while your subscription is paid and current.
+                  If a subscription expires or is canceled, the application switches to
+                  read-only mode—your records remain viewable, printable, and exportable
+                  until you renew.
                 </p>
               </div>
 
               <div className="legal-section">
-                <h2>48-Hour Refund Policy</h2>
+                <h2>3. 14-Day Free Trial</h2>
                 <p>
-                  We offer a 48-hour refund window from the time of purchase if a product
-                  does not match your workflow or supported environment. Email{' '}
-                  <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a> with your
-                  order ID and product name. Refunded license keys are automatically
-                  deactivated.
+                  Both applications include a 14-day free trial. After 14 days without an
+                  active license key, the software enters read-only mode so your business
+                  data stays viewable, printable, and exportable until activated.
                 </p>
               </div>
 
-              <div className="legal-section">
-                <h2>Pricing, Payments &amp; Governing Law</h2>
+              <div className="legal-section" id="refunds">
+                <h2>4. Refunds &amp; Payments</h2>
                 <p>
-                  Pricing is displayed in USD and equivalent NPR where supported. Local
-                  payments via eSewa, Khalti, Fonepay, and ConnectIPS as well as global card
-                  checkout via Paddle are accepted. These terms are governed by the laws of
-                  Nepal.
+                  International USD orders are processed by Paddle as merchant of record.
+                  Nepal NPR orders (eSewa, Khalti, Fonepay QR, or bank/ConnectIPS) are
+                  verified manually against our receiving account before a license key is
+                  issued. Refund window: {legal.refundWindowDays} days.{' '}
+                  {legal.refundPolicyNote}
+                </p>
+                {legal.supportEmail && (
+                  <p>
+                    For refund or billing questions, contact{' '}
+                    <a href={`mailto:${legal.supportEmail}`}>{legal.supportEmail}</a>.
+                  </p>
+                )}
+              </div>
+
+              <div className="legal-section">
+                <h2>5. Governing Law</h2>
+                <p>
+                  These terms are governed by the {legal.governingLaw}, with jurisdiction
+                  in {legal.jurisdiction}.
                 </p>
               </div>
 
               <div className="legal-meta">
-                Effective: June 2026 · Modullex · A division of Modulifyr · Birtamode, Jhapa, Nepal · Sole Proprietor: Rijan Mainali
+                {legal.entityName} · {legal.parentBrand} · {legal.address}
+                {legal.proprietor ? ` · ${legal.proprietor}` : ''}
               </div>
             </div>
           </div>

@@ -2,25 +2,33 @@ import type { Metadata } from 'next'
 import Nav from '@/components/Nav'
 import Footer from '@/components/Footer'
 import ContactForm from '@/components/ContactForm'
+import { getLegalConfig, getPublicNprGateways } from '@/lib/config'
+import { buildWhatsAppOrderUrl } from '@/lib/data'
 
 export const metadata: Metadata = {
-  title: 'Contact & Support',
+  title: 'Contact',
   description:
-    'Contact Modullex by Modulifyr for licensing, local NPR payments, technical support, or custom installation.',
+    'Contact Modullex for licensing questions, account support, or product inquiries.',
 }
 
 export default function ContactPage() {
+  const legal = getLegalConfig()
+  const gateways = getPublicNprGateways()
+  const whatsappUrl = buildWhatsAppOrderUrl(
+    'Hi Modullex, I have a question about StockBill or The Planning Bord.'
+  )
+
   return (
     <>
       <Nav />
       <main>
         <section className="page-hero">
           <div className="container">
-            <div className="section-tag">Support &amp; Sales</div>
+            <div className="section-tag">Support</div>
             <h1 className="page-title">Contact Modullex</h1>
             <p className="page-subtitle">
-              Questions about licensing, local NPR payment settlement, technical support,
-              or custom onboarding? Reach our engineering team directly.
+              Questions about StockBill, The Planning Bord, licensing, or an existing
+              order? Send a message below.
             </p>
           </div>
         </section>
@@ -31,7 +39,7 @@ export default function ContactPage() {
               <ContactForm />
 
               <aside className="contact-card">
-                <div className="section-tag">Direct Channels</div>
+                <div className="section-tag">Direct Details</div>
                 <h2
                   style={{
                     fontFamily: 'var(--font-display)',
@@ -40,53 +48,46 @@ export default function ContactPage() {
                     color: 'var(--text-primary)',
                   }}
                 >
-                  Talk directly with Modulifyr
+                  {legal.entityName} ({legal.parentBrand})
                 </h2>
-                <p
-                  style={{
-                    fontSize: '13px',
-                    color: 'var(--text-secondary)',
-                    marginTop: '8px',
-                    lineHeight: 1.65,
-                  }}
-                >
-                  Every inquiry goes straight to our engineering &amp; licensing desk—no
-                  automated chatbot queues.
-                </p>
 
                 <div className="contact-info-list">
-                  <div className="contact-info-item">
-                    <div className="contact-info-label">Email</div>
-                    <div className="contact-info-val">
-                      <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a>
+                  {legal.supportEmail && (
+                    <div className="contact-info-item">
+                      <div className="contact-info-label">Email</div>
+                      <div className="contact-info-val">
+                        <a href={`mailto:${legal.supportEmail}`}>{legal.supportEmail}</a>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {whatsappUrl && (
+                    <div className="contact-info-item">
+                      <div className="contact-info-label">WhatsApp</div>
+                      <div className="contact-info-val">
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Message on WhatsApp ↗
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {gateways.length > 0 && (
+                    <div className="contact-info-item">
+                      <div className="contact-info-label">Configured NPR Payment Rails</div>
+                      <div className="contact-info-val">
+                        {gateways.map((g) => g.label).join(' · ')}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="contact-info-item">
-                    <div className="contact-info-label">WhatsApp / Phone (Nepal)</div>
-                    <div className="contact-info-val">
-                      <a
-                        href="https://wa.me/9779800000000"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Message on WhatsApp ↗
-                      </a>
-                    </div>
-                  </div>
-
-                  <div className="contact-info-item">
-                    <div className="contact-info-label">Accepted NPR Payment Rails</div>
-                    <div className="contact-info-val">
-                      eSewa · Khalti · Fonepay · ConnectIPS
-                    </div>
-                  </div>
-
-                  <div className="contact-info-item">
-                    <div className="contact-info-label">Studio Location</div>
-                    <div className="contact-info-val">
-                      Birtamode, Jhapa, Nepal
-                    </div>
+                    <div className="contact-info-label">Location</div>
+                    <div className="contact-info-val">{legal.address}</div>
                   </div>
                 </div>
               </aside>

@@ -4,79 +4,66 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 import type { Product } from '@/lib/types'
-import { PRODUCTS, MODEL_COLORS } from '@/lib/data'
+import { PRODUCTS } from '@/lib/data'
+import { getStartingPriceSummary } from '@/lib/pricing'
 import ProductPreview from '@/components/ProductPreview'
+import { useCurrency } from '@/components/CurrencyProvider'
 
-const CATEGORY_FILTERS = ['All', 'Enterprise ERP', 'Inventory & POS Billing'] as const
+const CATEGORY_FILTERS = [
+  'All',
+  'Retail POS & Shop Billing',
+  'Desktop ERP & Operations',
+] as const
 type CategoryFilter = (typeof CATEGORY_FILTERS)[number]
 
-function statusLabel(status: Product['status']): string {
-  if (status === 'available') return 'Available'
-  if (status === 'beta') return 'Beta'
-  return 'Upcoming'
-}
-
 function ProductCard({ product }: { product: Product }) {
-  const color = MODEL_COLORS[product.pricingModel]
+  const { formatAmount } = useCurrency()
+  const summary = getStartingPriceSummary(product.slug)
+  const displayPrice = formatAmount(summary.npr, summary.usd)
 
   return (
     <article className="pcard">
       <Link href={`/products/${product.slug}`} className="pcard-preview">
         <div className="pcard-preview-inner">
           <ProductPreview
-            src={product.previewImage}
-            alt={`${product.name} preview`}
-            variant={product.previewVariant}
-            codename={product.codename}
+            src={product.previewImage || undefined}
+            alt={`${product.name} screenshot`}
             title={product.name}
           />
-        </div>
-
-        <span className={`pcard-status pcard-status--${product.status}`}>
-          <span className="pulse-dot" aria-hidden="true" />
-          {statusLabel(product.status)}
-        </span>
-
-        <div className="pcard-platforms">
-          {product.platforms.map((platform) => (
-            <span key={platform} className="pcard-platform-badge">
-              {platform}
-            </span>
-          ))}
-          <span className="pcard-platform-badge">{product.version}</span>
         </div>
       </Link>
 
       <div className="pcard-body">
-        <div className="pcard-meta-row">
-          <span className="card-cat">{product.category}</span>
-          <span className="card-code">{product.codename}</span>
+        <div className="pcard-meta-line">
+          <span>{product.category}</span>
+          <span aria-hidden="true">·</span>
+          <span>{product.platforms.join(' / ')}</span>
+          {product.status === 'beta' && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span style={{ color: 'var(--accent-amber)' }}>Beta</span>
+            </>
+          )}
         </div>
 
         <h3 className="card-name-text">
           <Link href={`/products/${product.slug}`}>{product.name}</Link>
         </h3>
-        <p className="card-desc-text">{product.description}</p>
+        <p className="card-desc-text">{product.shortSummary}</p>
       </div>
 
       <div className="card-foot">
         <div className="card-price-stack">
-          <span
-            className="model-tag"
-            style={{
-              color,
-              borderColor: `${color}4D`,
-              background: `${color}14`,
-            }}
-          >
-            {product.pricingModel}
-          </span>
-          <span className="card-price-val">From {product.startingPrice}</span>
+          <span className="card-price-val">From {displayPrice}</span>
+          <span className="card-code">{summary.suffix}</span>
         </div>
 
         <div className="card-actions">
-          <Link href={`/products/${product.slug}`} className="btn-primary btn-sm">
-            View Details →
+          <Link href={`/products/${product.slug}#downloads`} className="btn-primary btn-sm">
+            Download free trial
+          </Link>
+          <Link href={`/products/${product.slug}`} className="btn-ghost btn-sm">
+            Details
           </Link>
         </div>
       </div>
@@ -97,18 +84,13 @@ export default function ProductGrid() {
       !normalizedQuery ||
       product.name.toLowerCase().includes(normalizedQuery) ||
       product.category.toLowerCase().includes(normalizedQuery) ||
-      product.description.toLowerCase().includes(normalizedQuery) ||
-      product.codename.toLowerCase().includes(normalizedQuery)
+      product.shortSummary.toLowerCase().includes(normalizedQuery)
 
     return matchesCategory && matchesQuery
   })
 
   const gridClass =
-    visible.length === 1
-      ? 'card-grid card-grid--1'
-      : visible.length === 2
-        ? 'card-grid card-grid--2'
-        : 'card-grid card-grid--3'
+    visible.length === 1 ? 'card-grid card-grid--1' : 'card-grid card-grid--2'
 
   return (
     <section className="products" id="products">
@@ -116,7 +98,7 @@ export default function ProductGrid() {
         <div className="sec-header">
           <div>
             <div className="section-tag">01 — Catalog</div>
-            <h2 className="section-title">Software ready for deployment</h2>
+            <h2 className="section-title">Desktop software</h2>
           </div>
 
           <div className="filters" role="group" aria-label="Filter by product category">
@@ -139,7 +121,7 @@ export default function ProductGrid() {
             <input
               type="search"
               className="catalog-search"
-              placeholder="Search ERP, POS, billing, inventory..."
+              placeholder="Search ERP, BOM, POS, Khata, barcodes..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search software catalog"
@@ -154,7 +136,7 @@ export default function ProductGrid() {
                 color: 'var(--text-muted)',
               }}
             >
-              Showing {visible.length} of {PRODUCTS.length} desktop releases
+              Showing {visible.length} of {PRODUCTS.length} products
             </span>
           </div>
         </div>

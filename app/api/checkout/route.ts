@@ -1,204 +1,176 @@
 import { NextRequest, NextResponse } from 'next/server'
-import crypto from 'crypto'
-import nodemailer from 'nodemailer'
-import { db } from '@/lib/db'
-import { PRODUCTS } from '@/lib/data'
-import type { CheckoutPayload, CheckoutResponse, Order, PaymentMethod } from '@/lib/types'
+import { getConfiguredNprGateways, isFoundingOfferEnabled, STOCKBILL_FOUNDING_LIMIT } from '@/lib/config'
+import { getProductName } from '@/lib/data'
+import { DuplicatePaymentReferenceError, getStore } from '@/lib/db'
+import { sendCustomerPendingOrderEmail, sendOwnerNewOrderAlert } from '@/lib/email'
+import {
+  computeExpectedPrice,
+  formatMoney,
+  getPlanDefinition,
+  normalizeProductSlug,
+} from '@/lib/pricing'
+import { getClientIp, hashForKey, logError, logInfo, nprCheckoutSchema } from '@/lib/security'
 
-const VALID_METHODS: PaymentMethod[] = [
-  'paddle-usd',
-  'esewa',
-  'khalti',
-  'fonepay',
-  'connectips',
-  'free-tier',
-]
-
-function mintLocalLicenseKey(codename: string): string {
-  const prefix = codename.replace(/[^A-Z0-9]/gi, '').slice(0, 4).toUpperCase() || 'MLXX'
-  const segment = () => crypto.randomBytes(2).toString('hex').toUpperCase()
-  return `${prefix}-${segment()}-${segment()}-${segment()}-${segment()}`
-}
-
-async function mintLicenseKey(params: {
-  orderId: string
-  productId: string
-  codename: string
-  customerEmail: string
-}): Promise<string> {
-  const licensingUrl = process.env.LICENSING_SERVICE_URL
-  if (licensingUrl && !licensingUrl.includes('licenses.modulifyr.com')) {
-    try {
-      const res = await fetch(`${licensingUrl}/api/licenses/create`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${process.env.LICENSING_SERVICE_SECRET ?? ''}`,
-        },
-        body: JSON.stringify({
-          orderId: params.orderId,
-          productId: params.productId,
-          customerEmail: params.customerEmail,
-        }),
-      })
-      if (res.ok) {
-        const data = (await res.json()) as { licenseKey?: string }
-        if (data.licenseKey) return data.licenseKey
-      }
-    } catch {
-      // Fallback to local key generator
-    }
-  }
-  return mintLocalLicenseKey(params.codename)
-}
-
-export async function POST(
-  req: NextRequest
-): Promise<NextResponse<CheckoutResponse>> {
+export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
-    const body = (await req.json().catch(() => null)) as Partial<CheckoutPayload> | null
+    const ip = getClientIp(req)
+    const store = getStore()
 
-    const productId = (body?.productId ?? '').trim()
-    const tierId = (body?.tierId ?? '').trim()
-    const customerEmail = (body?.customerEmail ?? '').trim().toLowerCase()
-    const customerName = (body?.customerName ?? '').trim()
-    const paymentMethod = body?.paymentMethod
-    const paymentReference = (body?.paymentReference ?? '').trim()
-
-    const product = PRODUCTS.find((p) => p.id === productId)
-    if (!product) {
+    // DB-backed IP rate limit (max 6 checkout submissions per 15 min per IP)
+    const ipAllowed = await store.checkRateLimit(`checkout:ip:${hashForKey(ip)}`, 6, 900)
+    if (!ipAllowed) {
       return NextResponse.json(
-        { success: false, message: 'Product not found.' },
-        { status: 404 }
+        { success: false, message: 'Too many order submissions. Please wait a few minutes and try again.' },
+        { status: 429 }
       )
     }
 
-    const tier = product.tiers.find((t) => t.id === tierId) ?? product.tiers[0]
-    if (!tier) {
-      return NextResponse.json(
-        { success: false, message: 'Selected tier not found.' },
-        { status: 400 }
-      )
+    const rawBody = await req.json().catch(() => null)
+    const parsed = nprCheckoutSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      const firstError = parsed.error.issues[0]?.message ?? 'Invalid order details.'
+      return NextResponse.json({ success: false, message: firstError }, { status: 400 })
     }
 
-    if (!customerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customerEmail)) {
-      return NextResponse.json(
-        { success: false, message: 'Please enter a valid email address.' },
-        { status: 400 }
-      )
-    }
+    const data = parsed.data
 
-    if (!paymentMethod || !VALID_METHODS.includes(paymentMethod)) {
-      return NextResponse.json(
-        { success: false, message: 'Unsupported payment method.' },
-        { status: 400 }
-      )
-    }
-
-    const isNprGateway =
-      paymentMethod === 'esewa' ||
-      paymentMethod === 'khalti' ||
-      paymentMethod === 'fonepay' ||
-      paymentMethod === 'connectips'
-
-    if (isNprGateway && paymentReference.length < 4) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Enter your NPR payment transaction/reference ID to verify.',
-        },
-        { status: 400 }
-      )
-    }
-
-    const orderId =
-      paymentReference && isNprGateway
-        ? `${paymentMethod.toUpperCase()}-${paymentReference.toUpperCase()}`
-        : `MLX-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`
-
-    const licenseKey = await mintLicenseKey({
-      orderId,
-      productId: product.id,
-      codename: product.codename,
-      customerEmail,
-    })
-
-    const { error: dbError } = await db.from('orders').insert({
-      product_id: product.id,
-      product_codename: product.codename,
-      order_id: orderId,
-      customer_email: customerEmail,
-      customer_name: customerName || 'Modullex Customer',
-      license_key: licenseKey,
-      status: 'active',
-    })
-
-    if (dbError) {
-      console.error('[checkout] DB insert failed:', dbError)
-      return NextResponse.json(
-        { success: false, message: 'Failed to store order.' },
-        { status: 500 }
-      )
-    }
-
-    const smtpConfigured = Boolean(
-      process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
+    // DB-backed email rate limit (max 4 checkout submissions per 15 min per email)
+    const emailAllowed = await store.checkRateLimit(
+      `checkout:email:${hashForKey(data.customerEmail)}`,
+      4,
+      900
     )
-
-    if (smtpConfigured) {
-      try {
-        const transporter = nodemailer.createTransport({
-          host: process.env.SMTP_HOST,
-          port: Number(process.env.SMTP_PORT ?? 587),
-          secure: process.env.SMTP_SECURE === 'true',
-          auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
-          },
-        })
-        await transporter.sendMail({
-          from: `"Modullex by Modulifyr" <${process.env.SMTP_USER}>`,
-          to: customerEmail,
-          subject: `Your ${product.name} (${tier.name}) License — ${orderId}`,
-          text: [
-            `Hi ${customerName || 'there'},`,
-            '',
-            `Thank you for choosing ${product.name} (${tier.name}).`,
-            `Order ID: ${orderId}`,
-            `License Key: ${licenseKey}`,
-            '',
-            `Manage downloads and keys anytime at ${process.env.NEXT_PUBLIC_BASE_URL ?? 'https://modullex.modulifyr.com'}/account`,
-          ].join('\n'),
-        })
-      } catch (emailErr) {
-        console.warn('[checkout] Email delivery skipped:', emailErr)
-      }
+    if (!emailAllowed) {
+      return NextResponse.json(
+        { success: false, message: 'Too many order attempts for this email. Please wait a few minutes.' },
+        { status: 429 }
+      )
     }
 
-    const order: Order = {
-      id: crypto.randomUUID(),
-      productId: product.id,
-      productCodename: product.codename,
-      orderId,
-      customerEmail,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-      licenseKey,
+    // Ensure selected NPR gateway is actually configured
+    const configuredGateways = getConfiguredNprGateways()
+    const gateway = configuredGateways.find((g) => g.id === data.paymentMethod)
+    if (!gateway) {
+      return NextResponse.json(
+        { success: false, message: 'Selected payment method is not currently available.' },
+        { status: 400 }
+      )
     }
 
+    const productSlug = normalizeProductSlug(data.productSlug)
+    if (!productSlug) {
+      return NextResponse.json({ success: false, message: 'Unknown product.' }, { status: 400 })
+    }
+
+    const plan = getPlanDefinition(productSlug, data.planCode)
+    if (!plan) {
+      return NextResponse.json({ success: false, message: 'Invalid plan for this product.' }, { status: 400 })
+    }
+
+    let foundingRemaining = 0
+    if (productSlug === 'stockbill' && isFoundingOfferEnabled()) {
+      const used = await store.countFoundingStockbillOrders()
+      foundingRemaining = Math.max(0, STOCKBILL_FOUNDING_LIMIT - used)
+    }
+
+    const expectedPrice = computeExpectedPrice({
+      productSlug,
+      planCode: plan.planCode,
+      interval: data.interval,
+      currency: 'NPR',
+      foundingRemaining,
+    })
+
+    if (!expectedPrice) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid billing interval for the selected plan.' },
+        { status: 400 }
+      )
+    }
+
+    const order = await store.createOrder({
+      product_slug: productSlug,
+      plan_code: plan.planCode,
+      billing_model: expectedPrice.model,
+      billing_interval: expectedPrice.interval,
+      seats: plan.seats,
+      status: 'pending_payment',
+      amount: expectedPrice.amount,
+      currency: 'NPR',
+      payment_method: data.paymentMethod,
+      payment_reference: data.paymentReference,
+      customer_name: data.customerName,
+      customer_email: data.customerEmail,
+      business_name: data.businessName || null,
+      phone: data.phone || null,
+      is_founding: expectedPrice.isFounding,
+    })
+
+    const productName = getProductName(productSlug)
+    const amountLabel = formatMoney(order.amount, 'NPR')
+
+    // Best-effort emails (order is already safely stored as pending_payment)
+    await Promise.allSettled([
+      sendCustomerPendingOrderEmail({
+        to: order.customer_email,
+        customerName: order.customer_name,
+        productName,
+        planName: plan.name,
+        amountLabel,
+        paymentMethodLabel: gateway.label,
+        orderId: order.id,
+      }),
+      sendOwnerNewOrderAlert({
+        orderId: order.id,
+        productName,
+        planName: plan.name,
+        amountLabel,
+        paymentMethodLabel: gateway.label,
+        paymentReference: data.paymentReference,
+        customerName: order.customer_name,
+        customerEmail: order.customer_email,
+      }),
+    ])
+
+    logInfo('checkout.npr_pending_created', {
+      orderId: order.id,
+      product: productSlug,
+      plan: plan.planCode,
+      method: data.paymentMethod,
+    })
+
+    // NEVER return a license key from checkout
     return NextResponse.json(
       {
         success: true,
-        message: 'License issued and registered in your License Portal.',
-        order,
+        orderId: order.id,
+        status: 'pending_payment',
+        amount: order.amount,
+        currency: 'NPR',
+        message:
+          'Order request received. Your payment is pending manual verification. Once confirmed against our receiving account, your license key will be emailed to you.',
       },
-      { status: 200 }
+      { status: 201 }
     )
   } catch (err) {
-    console.error('[checkout] Error:', err)
+    if (err instanceof DuplicatePaymentReferenceError) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'This payment reference has already been submitted. Please contact support if you need help.',
+        },
+        { status: 409 }
+      )
+    }
+
+    logError('checkout.error', { error: err instanceof Error ? err.message : 'unknown' })
     return NextResponse.json(
-      { success: false, message: 'Checkout processing failed.' },
+      { success: false, message: 'Could not submit your order right now. Please try again.' },
       { status: 500 }
     )
   }
+}
+
+export async function GET(): Promise<NextResponse> {
+  return NextResponse.json({ message: 'Method not allowed.' }, { status: 405 })
 }

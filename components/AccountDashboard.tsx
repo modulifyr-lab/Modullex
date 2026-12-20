@@ -1,449 +1,591 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import Link from 'next/link'
-import { Download, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react'
-import type { Order, Product, ProductDownload } from '@/lib/types'
-import { PRODUCTS, MODEL_COLORS } from '@/lib/data'
+import { Download, KeyRound, LogOut, Monitor, RefreshCw } from 'lucide-react'
+import type { ProductReleaseInfo } from '@/lib/releases'
+import { formatMoney } from '@/lib/pricing'
+import type { CurrencyCode } from '@/lib/types'
 
-type ViewState = 'form' | 'loading' | 'results' | 'error'
-
-function maskKey(key: string): string {
-  const parts = key.split('-')
-  if (parts.length !== 5) return key
-  return `${parts[0]}-????-????-????-${parts[4]}`
+interface AccountOrderItem {
+  id: string
+  external_ref: string
+  product_slug: string
+  plan_code: string
+  billing_model: string
+  billing_interval: string
+  seats: number
+  seats_used: number | null
+  seats_total: number
+  status: string
+  license_status: string | null
+  amount: number
+  currency: CurrencyCode
+  payment_method: string
+  key_last4: string | null
+  license_id: string | null
+  expires_at: string | null
+  updates_until: string | null
+  rejection_reason: string | null
+  created_at: string
+  has_paddle_receipt: boolean
+  activations: Array<{
+    device_name: string
+    os: string | null
+    last_seen_at: string | null
+  }>
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-function getProductMeta(productId: string): Product | undefined {
-  return PRODUCTS.find((p) => p.id === productId)
-}
-
-function OrderCard({ order }: { order: Order }) {
-  const [revealed, setRevealed] = useState(false)
-  const [copiedKey, setCopiedKey] = useState(false)
-  const [copiedSha, setCopiedSha] = useState<string | null>(null)
-  const [showChangelog, setShowChangelog] = useState(false)
-
-  const product = getProductMeta(order.productId)
-  const color = product ? MODEL_COLORS[product.pricingModel] : 'var(--accent-cyan)'
-
-  async function copyKey() {
-    if (!order.licenseKey) return
-    await navigator.clipboard.writeText(order.licenseKey)
-    setCopiedKey(true)
-    setTimeout(() => setCopiedKey(false), 2000)
+function formatDate(iso: string | null): string {
+  if (!iso) return '—'
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  } catch {
+    return iso
   }
-
-  async function copyChecksum(dl: ProductDownload) {
-    await navigator.clipboard.writeText(dl.sha256)
-    setCopiedSha(dl.fileName)
-    setTimeout(() => setCopiedSha(null), 2000)
-  }
-
-  function downloadInstallerManifest(dl: ProductDownload) {
-    const content = [
-      `Modullex Verified Software Package`,
-      `Product: ${product?.name ?? order.productCodename} (${product?.version ?? ''})`,
-      `Target OS: ${dl.os}`,
-      `Installer Binary: ${dl.fileName} (${dl.size})`,
-      `SHA-256: ${dl.sha256}`,
-      `Order ID: ${order.orderId}`,
-      `License Key: ${order.licenseKey ?? 'Pending'}`,
-      ``,
-      `Portal: https://modullex.modulifyr.com/account`,
-      `Support: hello@modulifyr.com`,
-    ].join('\n')
-
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${dl.fileName}.license-bundle.txt`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
-  }
-
-  const statusColor =
-    order.status === 'active'
-      ? 'var(--accent-emerald)'
-      : order.status === 'refunded'
-        ? 'var(--accent-amber)'
-        : 'var(--accent-coral)'
-
-  return (
-    <div className="order-card">
-      <div className="order-card-header">
-        <div className="order-card-left">
-          <span className="order-codename">
-            {product?.name ?? order.productCodename}
-          </span>
-          {product && (
-            <span
-              className="model-tag"
-              style={{ color, borderColor: `${color}4D`, background: `${color}14` }}
-            >
-              {product.pricingModel}
-            </span>
-          )}
-          {product && <span className="platform-pill">{product.version}</span>}
-        </div>
-        <div className="order-meta-right">
-          <span className="order-date">{formatDate(order.createdAt)}</span>
-          <span className="order-status" style={{ color: statusColor }}>
-            {order.status}
-          </span>
-        </div>
-      </div>
-
-      {order.licenseKey ? (
-        <div className="order-license-block">
-          <div className="order-license-label">License Key</div>
-          <div className="order-license-row">
-            <code className="order-license-key">
-              {revealed ? order.licenseKey : maskKey(order.licenseKey)}
-            </code>
-            <div className="order-license-actions">
-              <button
-                className="btn-ghost btn-sm"
-                onClick={() => setRevealed((r) => !r)}
-                type="button"
-              >
-                {revealed ? 'Hide' : 'Reveal'}
-              </button>
-              {revealed && (
-                <button
-                  className="btn-primary btn-sm"
-                  onClick={copyKey}
-                  type="button"
-                >
-                  {copiedKey ? <Check size={13} /> : <Copy size={13} />}
-                  {copiedKey ? 'Copied' : 'Copy'}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="order-license-pending">
-          // License key pending — check back shortly or contact hello@modulifyr.com
-        </div>
-      )}
-
-      {order.status === 'active' && product && product.downloads.length > 0 && (
-        <div className="portal-downloads">
-          <div className="order-license-label">Download Center</div>
-          <div className="portal-download-list">
-            {product.downloads.map((dl) => (
-              <div key={dl.fileName} className="portal-download-row">
-                <div>
-                  <div className="portal-dl-os">
-                    {dl.os} · <span style={{ color: 'var(--text-muted)' }}>{dl.size}</span>
-                  </div>
-                  <div className="portal-dl-file">{dl.fileName}</div>
-                </div>
-                <div className="portal-dl-actions">
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    onClick={() => copyChecksum(dl)}
-                    title={`SHA-256: ${dl.sha256}`}
-                  >
-                    {copiedSha === dl.fileName ? 'SHA Copied' : 'Copy SHA-256'}
-                  </button>
-                  {dl.downloadUrl ? (
-                    <a
-                      href={dl.downloadUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-primary btn-sm"
-                    >
-                      <Download size={13} />
-                      Download
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn-primary btn-sm"
-                      onClick={() => downloadInstallerManifest(dl)}
-                    >
-                      <Download size={13} />
-                      Download
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="order-card-footer">
-        <span>Order #{order.orderId}</span>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          {product && product.changelog.length > 0 && (
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              onClick={() => setShowChangelog((prev) => !prev)}
-            >
-              Release Changelog
-              {showChangelog ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
-          )}
-          {product && (
-            <Link href={`/products/${product.slug}`} className="payment-terms-link">
-              Product Specs →
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {showChangelog && product && (
-        <div className="portal-changelog">
-          {product.changelog.map((entry) => (
-            <div key={entry.version} className="portal-changelog-entry">
-              <div className="portal-changelog-head">
-                <strong>{entry.version}</strong>
-                <span>{entry.date}</span>
-              </div>
-              <ul className="portal-changelog-notes">
-                {entry.notes.map((note) => (
-                  <li key={note}>{note}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
 }
 
 export default function AccountDashboard() {
-  const [viewState, setViewState] = useState<ViewState>('form')
+  const [checkingSession, setCheckingSession] = useState(true)
+  const [authenticated, setAuthenticated] = useState(false)
   const [email, setEmail] = useState('')
-  const [reference, setReference] = useState('')
-  const [inputErr, setInputErr] = useState(false)
-  const [orders, setOrders] = useState<Order[]>([])
-  const [errorMsg, setErrorMsg] = useState('')
+  const [csrfToken, setCsrfToken] = useState('')
 
-  function validate(v: string) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)
-  }
+  // OTP sign-in state
+  const [loginEmail, setLoginEmail] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
+  const [otpCode, setOtpCode] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authMessage, setAuthMessage] = useState('')
+  const [authError, setAuthError] = useState('')
 
-  const runLookup = useCallback(async (targetEmail: string, targetRef?: string) => {
-    const trimmed = targetEmail.trim().toLowerCase()
-    if (!trimmed || !validate(trimmed)) {
-      setInputErr(true)
-      return
-    }
+  // Dashboard state
+  const [orders, setOrders] = useState<AccountOrderItem[]>([])
+  const [releases, setReleases] = useState<Record<string, ProductReleaseInfo | undefined>>({})
+  const [lookupUnavailable, setLookupUnavailable] = useState(false)
+  const [loadingOrders, setLoadingOrders] = useState(false)
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null)
+  const [actionNotice, setActionNotice] = useState('')
+  const [actionError, setActionError] = useState('')
 
-    setInputErr(false)
-    setViewState('loading')
-
+  const loadOrders = useCallback(async () => {
+    setLoadingOrders(true)
+    setActionError('')
     try {
-      const res = await fetch('/api/account/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: trimmed,
-          reference: targetRef?.trim() || undefined,
-        }),
-      })
+      const res = await fetch('/api/account/orders', { cache: 'no-store' })
+      if (res.status === 401) {
+        setAuthenticated(false)
+        return
+      }
       const data = await res.json()
-
-      if (res.status === 429) {
-        setErrorMsg('Too many attempts. Try again in a minute.')
-        setViewState('error')
-        return
-      }
-
-      if (!res.ok || data.error) {
-        setErrorMsg(data.error ?? 'Something went wrong.')
-        setViewState('error')
-        return
-      }
-
-      setOrders(data.orders ?? [])
-      setViewState('results')
+      setOrders(Array.isArray(data.orders) ? data.orders : [])
+      setReleases(data.releases ?? {})
+      setLookupUnavailable(Boolean(data.licenseLookupUnavailable))
     } catch {
-      setErrorMsg('Network error. Check your connection.')
-      setViewState('error')
+      setActionError('Could not load your orders right now.')
+    } finally {
+      setLoadingOrders(false)
     }
   }, [])
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const queryEmail = new URLSearchParams(window.location.search).get('email')
-    if (queryEmail && validate(queryEmail)) {
-      setEmail(queryEmail)
-      void runLookup(queryEmail)
+    let active = true
+    fetch('/api/auth/session?scope=account', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return
+        if (data?.authenticated) {
+          setAuthenticated(true)
+          setEmail(data.email ?? '')
+          setCsrfToken(data.csrfToken ?? '')
+          loadOrders()
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false)
+      })
+
+    return () => {
+      active = false
     }
-  }, [runLookup])
+  }, [loadOrders])
 
-  async function handleLookup(e: React.FormEvent) {
+  async function handleRequestCode(e: React.FormEvent) {
     e.preventDefault()
-    await runLookup(email, reference)
+    setAuthError('')
+    setAuthMessage('')
+    setAuthBusy(true)
+    try {
+      const res = await fetch('/api/auth/request-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail.trim().toLowerCase(), purpose: 'account' }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setAuthError(data.message ?? 'Could not send verification code.')
+        return
+      }
+      setCodeSent(true)
+      setAuthMessage(data.message ?? 'Check your email for the 6-digit code.')
+    } catch {
+      setAuthError('Network error. Please try again.')
+    } finally {
+      setAuthBusy(false)
+    }
   }
 
-  function loadDemoAccount() {
-    const demoEmail = 'demo@modulifyr.com'
-    setEmail(demoEmail)
-    setReference('')
-    void runLookup(demoEmail)
+  async function handleVerifyCode(e: React.FormEvent) {
+    e.preventDefault()
+    setAuthError('')
+    setAuthMessage('')
+    setAuthBusy(true)
+    try {
+      const res = await fetch('/api/auth/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: loginEmail.trim().toLowerCase(),
+          code: otpCode.trim(),
+          purpose: 'account',
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setAuthError(data.message ?? 'Invalid or expired code.')
+        return
+      }
+      setAuthenticated(true)
+      setEmail(data.email ?? loginEmail.trim().toLowerCase())
+      setCsrfToken(data.csrfToken ?? '')
+      setOtpCode('')
+      setCodeSent(false)
+      await loadOrders()
+    } catch {
+      setAuthError('Network error. Please try again.')
+    } finally {
+      setAuthBusy(false)
+    }
   }
 
-  function reset() {
-    setViewState('form')
+  async function handleLogout() {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-csrf-token': csrfToken,
+      },
+      body: JSON.stringify({ scope: 'account' }),
+    }).catch(() => undefined)
+    setAuthenticated(false)
     setEmail('')
-    setReference('')
+    setCsrfToken('')
     setOrders([])
-    setErrorMsg('')
-    setInputErr(false)
+  }
+
+  async function handleReissue(orderId: string) {
+    setActionNotice('')
+    setActionError('')
+    setActionBusyId(orderId)
+    try {
+      const res = await fetch('/api/account/reissue', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrfToken,
+        },
+        body: JSON.stringify({ orderId }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setActionError(data.error ?? 'Could not request a new key.')
+        return
+      }
+      setActionNotice(
+        data.message ??
+          'A new license key has been emailed to you. Your previous key will stop working.'
+      )
+      await loadOrders()
+    } catch {
+      setActionError('Network error while requesting a new key.')
+    } finally {
+      setActionBusyId(null)
+    }
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="account-page">
+        <div className="container">
+          <p style={{ color: 'var(--text-secondary)' }}>Loading account...</p>
+        </div>
+      </div>
+    )
   }
 
   return (
     <div className="account-page">
       <div className="container">
         <div className="account-header">
-          <div className="section-tag">License Portal</div>
-          <h1 className="account-title">Licenses, Downloads &amp; Changelogs</h1>
+          <div className="section-tag">My Account</div>
+          <h1 className="account-title">Orders, Licenses &amp; Downloads</h1>
           <p className="account-subtitle">
-            Enter your checkout email address—and optionally your order or license ID—to
-            access license keys, verified OS installers, SHA-256 checksums, and release notes.
+            Sign in with a one-time 6-digit email code to check order status, view
+            activated computers, download installers, or request a replacement key. For
+            security, full license keys are only sent by email.
           </p>
         </div>
 
-        {viewState === 'form' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '640px' }}>
-            <form className="account-lookup-form" onSubmit={handleLookup} noValidate>
-              <div className="account-field-grid">
+        {!authenticated ? (
+          <div className="contact-card" style={{ maxWidth: '480px' }}>
+            {!codeSent ? (
+              <form className="contact-form" onSubmit={handleRequestCode} noValidate>
                 <div className="account-field">
-                  <label className="account-label" htmlFor="lookup-email">
-                    Purchase Email *
+                  <label className="account-label" htmlFor="acct-email">
+                    Purchase Email
                   </label>
                   <input
-                    id="lookup-email"
-                    className={`wl-input${inputErr ? ' error' : ''}`}
+                    id="acct-email"
+                    className="wl-input"
                     type="email"
                     placeholder="you@company.com"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value)
-                      setInputErr(false)
-                    }}
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    disabled={authBusy}
                     autoComplete="email"
-                    aria-invalid={inputErr}
+                    required
                   />
                 </div>
-
+                {authError && (
+                  <p className="wl-error-msg" role="alert">
+                    {authError}
+                  </p>
+                )}
+                <button type="submit" className="btn-primary btn-block" disabled={authBusy}>
+                  {authBusy ? 'Sending code...' : 'Send 6-digit sign-in code →'}
+                </button>
+              </form>
+            ) : (
+              <form className="contact-form" onSubmit={handleVerifyCode} noValidate>
+                {authMessage && (
+                  <p style={{ fontSize: '13px', color: 'var(--accent-cyan)', marginBottom: '6px' }}>
+                    {authMessage}
+                  </p>
+                )}
                 <div className="account-field">
-                  <label className="account-label" htmlFor="lookup-ref">
-                    Order / License ID (Optional)
+                  <label className="account-label" htmlFor="acct-otp">
+                    6-Digit Verification Code
                   </label>
                   <input
-                    id="lookup-ref"
+                    id="acct-otp"
                     className="wl-input"
                     type="text"
-                    placeholder="e.g. MLX-2026-8419"
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder="123456"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    disabled={authBusy}
+                    autoComplete="one-time-code"
                   />
                 </div>
+                {authError && (
+                  <p className="wl-error-msg" role="alert">
+                    {authError}
+                  </p>
+                )}
+                <button type="submit" className="btn-primary btn-block" disabled={authBusy}>
+                  {authBusy ? 'Verifying...' : 'Sign in →'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-block"
+                  onClick={() => {
+                    setCodeSent(false)
+                    setOtpCode('')
+                    setAuthError('')
+                  }}
+                >
+                  Use a different email
+                </button>
+              </form>
+            )}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+                padding: '14px 18px',
+                border: '1px solid var(--border-subtle)',
+                background: 'var(--surface-2)',
+              }}
+            >
+              <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
+                Signed in as <strong style={{ color: 'var(--text-primary)' }}>{email}</strong>
               </div>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button type="button" className="btn-ghost btn-sm" onClick={loadOrders} disabled={loadingOrders}>
+                  <RefreshCw size={13} />
+                  Refresh
+                </button>
+                <button type="button" className="btn-ghost btn-sm" onClick={handleLogout}>
+                  <LogOut size={13} />
+                  Sign out
+                </button>
+              </div>
+            </div>
 
-              {inputErr && (
-                <p className="wl-error-msg" style={{ marginBottom: '12px' }}>
-                  Enter a valid purchase email address.
-                </p>
-              )}
-
-              <button className="btn-primary btn-block" type="submit">
-                Look Up Licenses &amp; Downloads →
-              </button>
-            </form>
-
-            <div className="demo-seed-bar">
-              <span>Want to preview the portal?</span>
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                onClick={loadDemoAccount}
+            {actionNotice && (
+              <div
+                style={{
+                  padding: '14px 16px',
+                  border: '1px solid var(--accent-cyan)',
+                  background: 'var(--surface-2)',
+                  fontSize: '13px',
+                  color: 'var(--text-primary)',
+                }}
               >
-                Load Demo Orders (demo@modulifyr.com) →
-              </button>
-            </div>
-          </div>
-        )}
+                {actionNotice}
+              </div>
+            )}
 
-        {viewState === 'loading' && (
-          <div className="account-state-block">
-            <p className="account-state-text">Looking up your Modullex orders...</p>
-          </div>
-        )}
-
-        {viewState === 'error' && (
-          <div className="account-state-block">
-            <p className="account-state-error">{errorMsg}</p>
-            <button className="btn-ghost btn-sm" onClick={reset} type="button">
-              Try Again
-            </button>
-          </div>
-        )}
-
-        {viewState === 'results' && (
-          <div>
-            <div className="account-results-header">
-              <p className="account-results-meta">
-                {orders.length === 0
-                  ? `No matching orders found for ${email}`
-                  : `${orders.length} order${orders.length !== 1 ? 's' : ''} found for ${email}`}
+            {actionError && (
+              <p className="wl-error-msg" role="alert">
+                {actionError}
               </p>
-              <button className="btn-ghost btn-sm" onClick={reset} type="button">
-                ← New Lookup
-              </button>
-            </div>
+            )}
 
-            {orders.length === 0 ? (
-              <div className="account-empty">
-                <p className="account-empty-text">
-                  No purchases matched your lookup. Purchased via eSewa, Khalti, Fonepay,
-                  or ConnectIPS and waiting for manual verification? Reach out via our{' '}
-                  <Link href="/contact">Contact page</Link> or email{' '}
-                  <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a> with your
-                  payment receipt.
+            {lookupUnavailable && (
+              <div
+                style={{
+                  padding: '12px 16px',
+                  border: '1px solid var(--accent-amber)',
+                  background: 'var(--surface-2)',
+                  fontSize: '13px',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                Live computer activation status is temporarily unavailable. Order records
+                below are still shown.
+              </div>
+            )}
+
+            {loadingOrders && orders.length === 0 ? (
+              <p style={{ color: 'var(--text-secondary)' }}>Loading your orders...</p>
+            ) : orders.length === 0 ? (
+              <div className="contact-card">
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
+                  No orders were found for {email}.
                 </p>
               </div>
             ) : (
-              <div className="orders-list">
-                {orders.map((order) => (
-                  <OrderCard key={order.id} order={order} />
-                ))}
-              </div>
+              orders.map((order) => {
+                const rel = releases[order.product_slug]
+                const productLabel =
+                  order.product_slug === 'stockbill' ? 'StockBill' : 'The Planning Bord'
+
+                return (
+                  <div key={order.id} className="contact-card">
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        flexWrap: 'wrap',
+                        gap: '12px',
+                        marginBottom: '14px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                          {productLabel} · Plan {order.plan_code} · Order {order.id}
+                        </div>
+                        <h2
+                          style={{
+                            fontFamily: 'var(--font-display)',
+                            fontSize: '20px',
+                            fontWeight: 700,
+                            marginTop: '4px',
+                          }}
+                        >
+                          {formatMoney(order.amount, order.currency)}{' '}
+                          <span style={{ fontSize: '13px', fontWeight: 400, color: 'var(--text-muted)' }}>
+                            ({order.billing_model === 'one-time' ? 'one-time' : order.billing_interval})
+                          </span>
+                        </h2>
+                      </div>
+                      <span
+                        style={{
+                          padding: '4px 10px',
+                          fontSize: '12px',
+                          fontFamily: 'var(--font-mono)',
+                          border: '1px solid var(--border-subtle)',
+                          background: 'var(--surface-3)',
+                          color:
+                            order.status === 'active'
+                              ? 'var(--accent-cyan)'
+                              : order.status === 'rejected' || order.status === 'revoked'
+                                ? '#ef4444'
+                                : 'var(--accent-amber)',
+                        }}
+                      >
+                        {order.status}
+                      </span>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                        gap: '12px',
+                        padding: '12px 0',
+                        borderTop: '1px solid var(--border-subtle)',
+                        borderBottom: '1px solid var(--border-subtle)',
+                        fontSize: '13px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>License Key</div>
+                        <div style={{ fontFamily: 'var(--font-mono)' }}>
+                          {order.key_last4 ? `•••• •••• ${order.key_last4}` : 'Not issued yet'}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
+                          {order.billing_model === 'one-time' ? 'Updates Included Until' : 'Renewal / Expiry'}
+                        </div>
+                        <div>
+                          {order.billing_model === 'one-time'
+                            ? formatDate(order.updates_until)
+                            : formatDate(order.expires_at)}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Seats Used</div>
+                        <div>
+                          {order.seats_used !== null ? `${order.seats_used} / ${order.seats_total}` : `Up to ${order.seats_total}`}
+                        </div>
+                      </div>
+                      <div>
+                        <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>Purchased</div>
+                        <div>{formatDate(order.created_at)}</div>
+                      </div>
+                    </div>
+
+                    {order.rejection_reason && (
+                      <p className="wl-error-msg" style={{ marginTop: '12px' }}>
+                        Rejection reason: {order.rejection_reason}
+                      </p>
+                    )}
+
+                    {order.activations.length > 0 && (
+                      <div style={{ marginTop: '16px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '8px' }}>
+                          Activated computers
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          {order.activations.map((act, idx) => (
+                            <div
+                              key={`${act.device_name}-${idx}`}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '8px 12px',
+                                background: 'var(--surface-2)',
+                                border: '1px solid var(--border-subtle)',
+                                fontSize: '13px',
+                              }}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                <Monitor size={14} />
+                                {act.device_name}
+                                {act.os ? ` (${act.os})` : ''}
+                              </span>
+                              <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
+                                Last seen: {formatDate(act.last_seen_at)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      style={{
+                        marginTop: '16px',
+                        padding: '12px',
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border-subtle)',
+                        fontSize: '12px',
+                        color: 'var(--text-secondary)',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      <strong>How to deactivate a computer:</strong> Open {productLabel} on
+                      the computer you want to remove, go to{' '}
+                      <em>Settings → License → Deactivate this computer</em>, and confirm.
+                      That frees the seat immediately for a new machine.
+                    </div>
+
+                    {rel && rel.artifacts.length > 0 && (
+                      <div style={{ marginTop: '16px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                        {rel.artifacts.map((artifact) => (
+                          <a
+                            key={artifact.fileName}
+                            href={artifact.url}
+                            className="btn-ghost btn-sm"
+                            rel="noopener noreferrer"
+                          >
+                            <Download size={13} />
+                            {artifact.os} ({rel.version})
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    <div
+                      style={{
+                        marginTop: '16px',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '10px',
+                        alignItems: 'center',
+                      }}
+                    >
+                      {order.status === 'active' && order.license_id && (
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm"
+                          disabled={actionBusyId === order.id}
+                          onClick={() => handleReissue(order.id)}
+                        >
+                          <KeyRound size={13} />
+                          {actionBusyId === order.id
+                            ? 'Requesting...'
+                            : 'Request a new key (revokes old key)'}
+                        </button>
+                      )}
+                      {order.has_paddle_receipt && (
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                          Invoice / receipt was sent by Paddle to {email}.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })
             )}
           </div>
         )}
-
-        <div className="account-help">
-          <p className="account-help-text">
-            // Need a machine reset or invoice copy?{' '}
-            <Link href="/contact" style={{ color: 'var(--accent-cyan)' }}>
-              Open a Support Request
-            </Link>{' '}
-            or email <a href="mailto:hello@modulifyr.com">hello@modulifyr.com</a>
-          </p>
-        </div>
       </div>
     </div>
   )

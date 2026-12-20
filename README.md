@@ -1,8 +1,8 @@
 # Modullex — Software Off the Shelf by Modulifyr
 
-Commercial software storefront for Modulifyr. Lives at `modullex.modulifyr.com`.
+Commercial desktop software storefront for Modulifyr (`modullex.modulifyr.com`), distributing **The Planning Bord** and **StockBill**.
 
-Built with Next.js 15 · TypeScript · Custom CSS
+Built with Next.js 15 App Router · TypeScript · Custom CSS
 
 ---
 
@@ -13,14 +13,15 @@ Built with Next.js 15 · TypeScript · Custom CSS
 npm install
 
 # 2. Configure environment
-cp env.example .env.local
-# Fill in your cPanel SMTP, Paddle, and Supabase credentials in .env.local
+cp .env.example .env.local
+# Fill in your SMTP credentials and public storefront variables in .env.local
 
 # 3. Run locally
 npm run dev
 # → http://localhost:3000
 
-# 4. Build for production
+# 4. Type-check & build for production
+npx tsc --noEmit
 npm run build
 npm start
 ```
@@ -29,21 +30,26 @@ npm start
 
 ## Environment Variables
 
-| Variable               | Description                                                |
-|------------------------|------------------------------------------------------------|
-| `SMTP_HOST`            | cPanel mail server (e.g. `mail.modulifyr.com`)             |
-| `SMTP_PORT`            | Usually `587` (STARTTLS) or `465` (SSL)                    |
-| `SMTP_SECURE`          | `false` for 587, `true` for 465                            |
-| `SMTP_USER`            | Full email address (e.g. `noreply@modulifyr.com`)          |
-| `SMTP_PASS`            | cPanel email account password                              |
-| `NOTIFY_EMAIL`         | Where to receive waitlist and contact notifications        |
-| `NEXT_PUBLIC_BASE_URL` | Public URL (e.g. `https://modullex.modulifyr.com`)         |
+| Variable | Description |
+|---|---|
+| `SMTP_HOST` | Mail server host (e.g. `mail.modulifyr.com`) |
+| `SMTP_PORT` | SMTP port (`587` STARTTLS or `465` SSL) |
+| `SMTP_SECURE` | `false` for 587, `true` for 465 |
+| `SMTP_USER` | SMTP sender email address |
+| `SMTP_PASS` | SMTP account password |
+| `NOTIFY_EMAIL` | Destination inbox for order, trial, and recovery requests |
+| `NEXT_PUBLIC_BASE_URL` | Canonical public URL (`https://modullex.modulifyr.com`) |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | WhatsApp business number (digits with country code, e.g. `9779800000000`) |
+| `NEXT_PUBLIC_STOCKBILL_DEMO_URL` | Optional interactive browser demo URL for StockBill |
 
 ---
 
-## Adding or Editing Software
+## Updating Products & Screenshots
 
-Edit `lib/data.ts` to add products, pricing tiers, specs, demo walkthroughs, and FAQs in one central place.
+- Edit `lib/data.ts` to update release version constants, product modules, pricing (`NPR` / `USD`), installer links, and FAQs.
+- Place application PNG screenshots in:
+  - `/public/screenshots/the-planning-bord/` (`dashboard.png`, `inventory.png`, `invoices.png`, `projects.png`, `crm.png`)
+  - `/public/screenshots/stockbill/` (`dashboard.png`, `sales.png`, `inventory.png`, `suppliers.png`, `reports.png`)
 
 ---
 
