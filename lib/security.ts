@@ -211,6 +211,22 @@ export const nprCheckoutSchema = z.object({
   phone: z.string().trim().max(40).optional().default(''),
 })
 
+export const paddleCheckoutSchema = z.object({
+  productSlug: z.enum(['stockbill', 'planning-bord', 'the-planning-bord']),
+  planCode: z.enum(['STD', 'PACK', 'SINGLE', 'PRO', 'ENT']),
+  interval: z.enum(['one_time', 'month', 'year']),
+  paymentMethod: z.literal('paddle'),
+  customerName: z.string().trim().max(120).optional().default(''),
+  customerEmail: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .default('')
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), 'Enter a valid email address.')
+    .transform((v) => v.toLowerCase()),
+})
+
 export const requestCodeSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.').max(160).transform((v) => v.toLowerCase()),
   purpose: z.enum(['account', 'admin']).default('account'),

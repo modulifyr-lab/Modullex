@@ -10,7 +10,7 @@ export async function getPaddleInstance(): Promise<Paddle | null> {
   if (!token) return null
 
   const env =
-    process.env.NEXT_PUBLIC_PADDLE_ENV === 'production' ? 'production' : 'sandbox'
+    process.env.NEXT_PUBLIC_PADDLE_ENV === 'sandbox' ? 'sandbox' : 'production'
 
   if (!paddlePromise) {
     paddlePromise = initializePaddle({

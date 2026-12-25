@@ -1,24 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-function buildCsp(nonce: string): string {
+export function buildCsp(nonce: string): string {
   const isDev = process.env.NODE_ENV !== 'production'
-  const paddleOrigins = [
-    'https://cdn.paddle.com',
-    'https://sandbox-cdn.paddle.com',
-    'https://checkout.paddle.com',
-    'https://sandbox-checkout.paddle.com',
-    'https://api.paddle.com',
-    'https://sandbox-api.paddle.com',
-    'https://buy.paddle.com',
-    'https://sandbox-buy.paddle.com',
-  ]
 
   const scriptSrc = [
     "'self'",
     `'nonce-${nonce}'`,
     "'strict-dynamic'",
     'https://cdn.paddle.com',
-    'https://sandbox-cdn.paddle.com',
     ...(isDev ? ["'unsafe-eval'"] : []),
   ].join(' ')
 
@@ -26,22 +15,21 @@ function buildCsp(nonce: string): string {
     "'self'",
     "'unsafe-inline'",
     'https://fonts.googleapis.com',
-    'https://cdn.paddle.com',
-    'https://sandbox-cdn.paddle.com',
   ].join(' ')
 
   const connectSrc = [
     "'self'",
-    ...paddleOrigins,
+    'https://checkout-service.paddle.com',
+    'https://sandbox-checkout-service.paddle.com',
+    'https://cdn.paddle.com',
     'https://*.supabase.co',
   ].join(' ')
 
   const frameSrc = [
     "'self'",
-    'https://checkout.paddle.com',
-    'https://sandbox-checkout.paddle.com',
     'https://buy.paddle.com',
     'https://sandbox-buy.paddle.com',
+    'https://checkout.paddle.com',
   ].join(' ')
 
   return [
@@ -52,9 +40,10 @@ function buildCsp(nonce: string): string {
     "img-src 'self' data: https:",
     `connect-src ${connectSrc}`,
     `frame-src ${frameSrc}`,
+    "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self' https://checkout.paddle.com https://sandbox-checkout.paddle.com",
+    "form-action 'self' https://buy.paddle.com https://sandbox-buy.paddle.com https://checkout.paddle.com",
   ].join('; ')
 }
 

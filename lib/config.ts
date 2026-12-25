@@ -248,13 +248,31 @@ export function getMissingLicenseServerEnvVars(): string[] {
 
 export function getMissingPaddleEnvVars(): string[] {
   const missing: string[] = []
-  if (!(process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '').trim()) {
+  if (!getPaddleApiKey()) {
+    missing.push('PADDLE_API_KEY')
+  }
+  if (!getPaddleClientToken()) {
     missing.push('NEXT_PUBLIC_PADDLE_CLIENT_TOKEN')
   }
   if (getPaddleWebhookSecrets().length === 0) {
     missing.push('PADDLE_WEBHOOK_SECRET')
   }
   return missing
+}
+
+export function getMissingPaddleServerCheckoutEnvVars(): string[] {
+  const missing: string[] = []
+  if (!getPaddleApiKey()) {
+    missing.push('PADDLE_API_KEY')
+  }
+  if (!getPaddleClientToken()) {
+    missing.push('NEXT_PUBLIC_PADDLE_CLIENT_TOKEN')
+  }
+  return missing
+}
+
+export function isPaddleServerCheckoutConfigured(): boolean {
+  return getMissingPaddleServerCheckoutEnvVars().length === 0
 }
 
 export interface ConfigHealthReport {
@@ -303,7 +321,17 @@ export function getLicenseServerConfig(): { baseUrl: string; serviceKey: string 
 }
 
 export function getPaddleEnvironment(): 'sandbox' | 'production' {
-  return process.env.NEXT_PUBLIC_PADDLE_ENV === 'production' ? 'production' : 'sandbox'
+  return process.env.NEXT_PUBLIC_PADDLE_ENV === 'sandbox' ? 'sandbox' : 'production'
+}
+
+export function getPaddleApiBaseUrl(): string {
+  return getPaddleEnvironment() === 'sandbox'
+    ? 'https://sandbox-api.paddle.com'
+    : 'https://api.paddle.com'
+}
+
+export function getPaddleApiKey(): string {
+  return (process.env.PADDLE_API_KEY ?? '').trim()
 }
 
 export function getPaddleClientToken(): string {

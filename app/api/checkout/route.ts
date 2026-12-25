@@ -1,5 +1,13 @@
+import crypto from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { getConfiguredNprGateways, isFoundingOfferEnabled, STOCKBILL_FOUNDING_LIMIT } from '@/lib/config'
+import {
+  getConfiguredNprGateways,
+  getMissingPaddleServerCheckoutEnvVars,
+  getPaddleApiBaseUrl,
+  getPaddleApiKey,
+  isFoundingOfferEnabled,
+  STOCKBILL_FOUNDING_LIMIT,
+} from '@/lib/config'
 import { getProductName } from '@/lib/data'
 import { DuplicatePaymentReferenceError, getStore } from '@/lib/db'
 import { handleDatabaseConfigError, requireDatabaseOrResponse } from '@/lib/db-guard'
@@ -9,14 +17,201 @@ import {
   formatMoney,
   getPlanDefinition,
   normalizeProductSlug,
+  resolvePaddlePriceId,
 } from '@/lib/pricing'
-import { getClientIp, hashForKey, logError, logInfo, nprCheckoutSchema } from '@/lib/security'
+import {
+  getClientIp,
+  hashForKey,
+  logError,
+  logInfo,
+  nprCheckoutSchema,
+  paddleCheckoutSchema,
+} from '@/lib/security'
 
-export async function POST(req: NextRequest): Promise<NextResponse> {
+const PADDLE_NOT_CONFIGURED_MESSAGE = 'Card checkout is not open yet.'
+
+async function handlePaddleCheckout(
+  req: NextRequest,
+  rawBody: unknown
+): Promise<NextResponse> {
+  const missingPaddle = getMissingPaddleServerCheckoutEnvVars()
+  if (missingPaddle.length > 0) {
+    logError('checkout.paddle_not_configured', { missing: missingPaddle.join(', ') })
+    return NextResponse.json(
+      {
+        success: false,
+        error: PADDLE_NOT_CONFIGURED_MESSAGE,
+        message: PADDLE_NOT_CONFIGURED_MESSAGE,
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
+  const parsed = paddleCheckoutSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    const firstError = parsed.error.issues[0]?.message ?? 'Invalid order details.'
+    return NextResponse.json({ success: false, message: firstError }, { status: 400 })
+  }
+
+  const data = parsed.data
+  const productSlug = normalizeProductSlug(data.productSlug)
+  if (!productSlug) {
+    return NextResponse.json({ success: false, message: 'Unknown product.' }, { status: 400 })
+  }
+
+  const plan = getPlanDefinition(productSlug, data.planCode)
+  if (!plan) {
+    return NextResponse.json({ success: false, message: 'Invalid plan for this product.' }, { status: 400 })
+  }
+
+  const expectedPrice = computeExpectedPrice({
+    productSlug,
+    planCode: plan.planCode,
+    interval: data.interval,
+    currency: 'USD',
+    foundingRemaining: 0,
+  })
+  if (!expectedPrice) {
+    return NextResponse.json(
+      { success: false, message: 'Invalid billing interval for the selected plan.' },
+      { status: 400 }
+    )
+  }
+
+  const priceId = resolvePaddlePriceId(productSlug, plan.planCode, expectedPrice.interval)
+  if (!priceId) {
+    logError('checkout.paddle_price_missing', {
+      product: productSlug,
+      plan: plan.planCode,
+      interval: expectedPrice.interval,
+    })
+    return NextResponse.json(
+      {
+        success: false,
+        error: PADDLE_NOT_CONFIGURED_MESSAGE,
+        message: PADDLE_NOT_CONFIGURED_MESSAGE,
+      },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
   const dbUnavailable = requireDatabaseOrResponse()
   if (dbUnavailable) return dbUnavailable
 
+  const store = getStore()
+  const ip = getClientIp(req)
+  const ipAllowed = await store.checkRateLimit(`checkout:ip:${hashForKey(ip)}`, 10, 900)
+  if (!ipAllowed) {
+    return NextResponse.json(
+      { success: false, message: 'Too many checkout attempts. Please wait a few minutes and try again.' },
+      { status: 429 }
+    )
+  }
+
+  const orderRef = crypto.randomUUID()
+  const customData: Record<string, string> = {
+    product: productSlug,
+    plan: plan.planCode,
+    billing: expectedPrice.interval,
+    order_ref: orderRef,
+  }
+  if (data.customerEmail) customData.customer_email = data.customerEmail
+  if (data.customerName) customData.customer_name = data.customerName
+
+  const apiKey = getPaddleApiKey()
+  const paddleRes = await fetch(`${getPaddleApiBaseUrl()}/transactions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      items: [{ price_id: priceId, quantity: 1 }],
+      custom_data: customData,
+    }),
+  })
+
+  if (!paddleRes.ok) {
+    logError('checkout.paddle_api_error', { status: paddleRes.status })
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'Could not start card checkout right now. Please try again.',
+      },
+      { status: 502 }
+    )
+  }
+
+  const paddleJson = (await paddleRes.json().catch(() => null)) as {
+    data?: { id?: string }
+  } | null
+  const transactionId = (paddleJson?.data?.id ?? '').trim()
+
+  if (!/^txn_[a-zA-Z0-9_-]+$/.test(transactionId)) {
+    logError('checkout.paddle_invalid_transaction_response')
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'Could not start card checkout right now. Please try again.',
+      },
+      { status: 502 }
+    )
+  }
+
+  const order = await store.createOrder({
+    external_ref: orderRef,
+    product_slug: productSlug,
+    plan_code: plan.planCode,
+    billing_model: expectedPrice.model,
+    billing_interval: expectedPrice.interval,
+    seats: plan.seats,
+    status: 'pending_payment',
+    amount: expectedPrice.amount,
+    currency: 'USD',
+    payment_method: 'paddle',
+    payment_reference: transactionId,
+    customer_name: data.customerName || 'Customer',
+    customer_email: data.customerEmail || '',
+    paddle_transaction_id: transactionId,
+    paddle_price_id: priceId,
+    is_founding: false,
+  })
+
+  logInfo('checkout.paddle_transaction_created', {
+    orderId: order.id,
+    product: productSlug,
+    plan: plan.planCode,
+    billing: expectedPrice.interval,
+  })
+
+  return NextResponse.json(
+    {
+      success: true,
+      orderId: order.id,
+      orderRef,
+      transactionId,
+      redirectUrl: `/pay?_ptxn=${encodeURIComponent(transactionId)}`,
+    },
+    { status: 201 }
+  )
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
+    const rawBody = await req.json().catch(() => null)
+    const method =
+      rawBody && typeof rawBody === 'object'
+        ? (rawBody as { paymentMethod?: unknown }).paymentMethod
+        : undefined
+
+    // Paddle checkout checks Paddle config first so missing Paddle vars return a clear 503
+    if (method === 'paddle') {
+      return await handlePaddleCheckout(req, rawBody)
+    }
+
+    const dbUnavailable = requireDatabaseOrResponse()
+    if (dbUnavailable) return dbUnavailable
+
     const ip = getClientIp(req)
     const store = getStore()
 
@@ -29,7 +224,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
 
-    const rawBody = await req.json().catch(() => null)
     const parsed = nprCheckoutSchema.safeParse(rawBody)
     if (!parsed.success) {
       const firstError = parsed.error.issues[0]?.message ?? 'Invalid order details.'

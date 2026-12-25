@@ -129,14 +129,12 @@ export default function ProductDetailClient({
   const paddlePriceId = paddlePrices[paddleKey] ?? null
   const buyDisabled =
     !databaseConfigured || (currency === 'USD' && !(paddleConfigured && paddlePriceId))
-  const buyLabel = !databaseConfigured
+  const buyLabel = buyDisabled
     ? 'Orders opening soon'
-    : buyDisabled
-      ? 'Coming soon'
-      : `Buy (${formatMoney(
-          currency === 'USD' ? activeAmountUsd : activeAmountNpr,
-          currency
-        )} ${billingSuffix})`
+    : `Buy (${formatMoney(
+        currency === 'USD' ? activeAmountUsd : activeAmountNpr,
+        currency
+      )} ${billingSuffix})`
 
   const availableGallery = product.galleryImages.filter(
     (img) => !failedSrcs.includes(img.src)

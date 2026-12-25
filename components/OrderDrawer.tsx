@@ -9,9 +9,8 @@ import {
   type BillingInterval,
   type PlanDefinition,
 } from '@/lib/pricing'
-import { openPaddleOverlayCheckout } from '@/lib/paddle.client'
-import type { Product } from '@/lib/types'
 import { useCurrency } from '@/components/CurrencyProvider'
+import type { Product } from '@/lib/types'
 
 interface OrderDrawerProps {
   open: boolean
@@ -89,25 +88,37 @@ export default function OrderDrawer({
     if (!usdCheckoutReady || !paddlePriceId) return
 
     setSubmitting(true)
-    const trimmedEmail = customerEmail.trim().toLowerCase()
-    const result = await openPaddleOverlayCheckout({
-      priceId: paddlePriceId,
-      customerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)
-        ? trimmedEmail
-        : undefined,
-      customData: {
-        product_slug: product.slug,
-        plan_code: plan.planCode,
-        interval,
-        ...(customerName.trim() ? { customer_name: customerName.trim() } : {}),
-        ...(trimmedEmail ? { customer_email: trimmedEmail } : {}),
-      },
-      successUrl: `${window.location.origin}/account?checkout=paddle_submitted`,
-    })
-    setSubmitting(false)
+    try {
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productSlug: product.slug,
+          planCode: plan.planCode,
+          interval,
+          paymentMethod: 'paddle',
+          customerName: customerName.trim(),
+          customerEmail: customerEmail.trim().toLowerCase(),
+        }),
+      })
 
-    if (!result.opened) {
-      setErrorMsg(result.error ?? 'Could not open Paddle checkout.')
+      const data = (await res.json()) as {
+        success?: boolean
+        redirectUrl?: string
+        message?: string
+        error?: string
+      }
+
+      if (!res.ok || !data.success || !data.redirectUrl) {
+        setErrorMsg(data.message ?? data.error ?? 'Card checkout is not open yet.')
+        return
+      }
+
+      window.location.assign(data.redirectUrl)
+    } catch {
+      setErrorMsg('Network error. Please try again.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -275,9 +286,9 @@ export default function OrderDrawer({
             >
               <CreditCard size={15} aria-hidden="true" />
               {!usdCheckoutReady
-                ? 'Coming soon'
+                ? 'Orders opening soon'
                 : submitting
-                  ? 'Opening Paddle...'
+                  ? 'Starting checkout...'
                   : `Pay ${formatMoney(amountUsd, 'USD')} ${billingSuffix}`}
             </button>
           </div>

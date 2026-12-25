@@ -3,6 +3,7 @@ import {
   getPublicNprGateways,
   getTaxConfig,
   isFoundingOfferEnabled,
+  isPaddleServerCheckoutConfigured,
   STOCKBILL_FOUNDING_LIMIT,
 } from '@/lib/config'
 import {
@@ -58,7 +59,7 @@ export async function GET(): Promise<NextResponse> {
       tax: getTaxConfig(),
       nprGateways: getPublicNprGateways(),
       paddlePrices: getPublicPaddlePriceMap(),
-      paddleConfigured: Boolean((process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '').trim()),
+      paddleConfigured: isPaddleServerCheckoutConfigured(),
     },
     { status: 200 }
   )

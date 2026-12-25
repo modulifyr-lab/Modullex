@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { CLAIMS } from '@/lib/claims'
-import { getPublicNprGateways, getTaxConfig } from '@/lib/config'
+import { getPublicNprGateways, getTaxConfig, isPaddleServerCheckoutConfigured } from '@/lib/config'
 import { formatPlanSeatsSummary, formatProductSeatNumbers } from '@/lib/pricing'
 
 export default function Models() {
   const nprGateways = getPublicNprGateways()
   const tax = getTaxConfig()
-  const paddleConfigured = Boolean((process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '').trim())
+  const paddleConfigured = isPaddleServerCheckoutConfigured()
 
   const acceptedPayments = [
     ...nprGateways.map((g) => g.label),

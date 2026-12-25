@@ -43,11 +43,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       ...serializeOrderForAccount(order),
       key_last4: summary?.key_last4 ?? order.key_last4,
       seats_used: summary?.seats_used ?? null,
-      seats_total: summary?.seats ?? order.seats,
+      seats_total: summary?.max_activations ?? order.seats,
       license_status: summary?.status ?? null,
       activations: (summary?.activations ?? []).map((a) => ({
         device_name: a.device_name ?? 'Activated computer',
-        os: a.os ?? null,
+        platform: a.platform ?? null,
         last_seen_at: a.last_seen_at ?? null,
       })),
     }

@@ -4,7 +4,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 
-const ROUTES = ['/', '/products/stockbill', '/products/planning-bord', '/account']
+const ROUTES = ['/', '/products/stockbill', '/products/planning-bord', '/account', '/pay']
 
 function getFreePort() {
   return new Promise((resolve, reject) => {
@@ -57,15 +57,64 @@ function findChromeBinary() {
 
 function extractCspNonce(cspHeader) {
   if (!cspHeader) return null
-  const scriptSrcMatch = cspHeader.match(/script-src\s+([^;]+)/i)
-  if (!scriptSrcMatch) return null
-  const directive = scriptSrcMatch[1]
-  const nonceMatch = directive.match(/'nonce-([^']+)'/i)
-  return {
-    directive,
-    nonce: nonceMatch ? nonceMatch[1] : null,
-    hasUnsafeInline: /'unsafe-inline'/i.test(directive),
+  const directives = {}
+  for (const part of cspHeader.split(';')) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const spaceIdx = trimmed.indexOf(' ')
+    const name = (spaceIdx === -1 ? trimmed : trimmed.slice(0, spaceIdx)).toLowerCase()
+    const value = spaceIdx === -1 ? '' : trimmed.slice(spaceIdx + 1).trim()
+    directives[name] = value
   }
+  const scriptSrc = directives['script-src'] || ''
+  if (!scriptSrc) return null
+  const nonceMatch = scriptSrc.match(/'nonce-([^']+)'/i)
+  return {
+    directive: scriptSrc,
+    directives,
+    nonce: nonceMatch ? nonceMatch[1] : null,
+    hasUnsafeInline: /'unsafe-inline'/i.test(scriptSrc),
+  }
+}
+
+function validatePaddleCsp(cspInfo) {
+  const errors = []
+  if (!cspInfo) return ['Missing CSP header']
+  const d = cspInfo.directives
+  if (!d['script-src']?.includes('https://cdn.paddle.com')) {
+    errors.push('CSP script-src missing https://cdn.paddle.com')
+  }
+  if (d['script-src']?.includes("'unsafe-inline'")) {
+    errors.push("CSP script-src must not contain 'unsafe-inline'")
+  }
+  for (const src of [
+    'https://buy.paddle.com',
+    'https://sandbox-buy.paddle.com',
+    'https://checkout.paddle.com',
+  ]) {
+    if (!d['frame-src']?.includes(src)) {
+      errors.push(`CSP frame-src missing ${src}`)
+    }
+  }
+  for (const src of [
+    'https://checkout-service.paddle.com',
+    'https://sandbox-checkout-service.paddle.com',
+    'https://cdn.paddle.com',
+  ]) {
+    if (!d['connect-src']?.includes(src)) {
+      errors.push(`CSP connect-src missing ${src}`)
+    }
+  }
+  if (d['style-src']?.includes('paddle.com')) {
+    errors.push('CSP style-src should not include paddle.com unless required')
+  }
+  if (d['img-src']?.includes('paddle.com')) {
+    errors.push('CSP img-src should not include paddle.com unless required')
+  }
+  if (d['frame-ancestors'] !== "'none'") {
+    errors.push(`CSP frame-ancestors must be 'none', got ${d['frame-ancestors'] || 'missing'}`)
+  }
+  return errors
 }
 
 async function startNextServer(port) {
@@ -160,8 +209,8 @@ async function runWithPlaywright(baseUrl) {
       const cspInfo = extractCspNonce(res?.headers()['content-security-policy'])
       if (!cspInfo || !cspInfo.nonce) {
         errors.push('Missing CSP script-src nonce header')
-      } else if (cspInfo.hasUnsafeInline) {
-        errors.push("CSP script-src must not contain 'unsafe-inline'")
+      } else {
+        errors.push(...validatePaddleCsp(cspInfo))
       }
 
       const scriptCheck = await page.evaluate((expectedNonce) => {
@@ -391,8 +440,8 @@ async function runWithCdp(baseUrl, chromePath) {
         const cspInfo = extractCspNonce(cspHeader)
         if (!cspInfo || !cspInfo.nonce) {
           errors.push('Missing CSP script-src nonce header')
-        } else if (cspInfo.hasUnsafeInline) {
-          errors.push("CSP script-src must not contain 'unsafe-inline'")
+        } else {
+          errors.push(...validatePaddleCsp(cspInfo))
         }
 
         const evalRes = await cdp.send('Runtime.evaluate', {

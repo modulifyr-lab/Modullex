@@ -41,27 +41,32 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const reissued = await reissueLicense(order.license_id)
+    const eventId = `reissue:${order.id}:${order.license_id}`
+    const reissued = await reissueLicense({
+      external_ref: order.external_ref,
+      event_id: eventId,
+    })
     const plan = getPlanDefinition(order.product_slug, order.plan_code)
 
-    await store.updateOrder(order.id, {
-      license_id: reissued.license_id,
-      key_last4: reissued.key_last4,
-      expires_at: reissued.expires_at ?? order.expires_at,
-      updates_until: reissued.updates_until ?? order.updates_until,
-    })
-
+    // Email the new key BEFORE saving license_id so a retry with the same event_id returns the same key.
     await sendLicenseDeliveryEmail({
       to: order.customer_email,
       customerName: order.customer_name || 'Customer',
       productName: getProductName(order.product_slug),
       planName: plan?.name ?? order.plan_code,
       seats: order.seats,
-      licenseKey: reissued.key,
+      licenseKey: reissued.raw_key,
       orderId: order.id,
       expiresAt: reissued.expires_at ?? order.expires_at,
       updatesUntil: reissued.updates_until ?? order.updates_until,
       isReissue: true,
+    })
+
+    await store.updateOrder(order.id, {
+      license_id: reissued.license_id,
+      key_last4: reissued.key_last4,
+      expires_at: reissued.expires_at ?? order.expires_at,
+      updates_until: reissued.updates_until ?? order.updates_until,
     })
 
     await ackLicense(reissued.license_id)
@@ -79,11 +84,28 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       { status: 200 }
     )
   } catch (err) {
-    if (err instanceof LicenseServerError && err.status === 429) {
-      return NextResponse.json(
-        { error: 'Reissue limit reached (maximum 3 per year). Contact support for help.' },
-        { status: 429 }
-      )
+    if (err instanceof LicenseServerError) {
+      if (err.status === 409 && err.code === 'REISSUE_IN_PROGRESS') {
+        return NextResponse.json(
+          { error: 'A replacement key is already being issued. Please try again shortly.' },
+          { status: 409 }
+        )
+      }
+      if (
+        err.status === 409 &&
+        (err.code === 'LICENSE_REVOKED' || err.code === 'LICENSE_SUSPENDED')
+      ) {
+        return NextResponse.json(
+          { error: 'This license cannot be reissued. Please contact support for help.' },
+          { status: 409 }
+        )
+      }
+      if (err.status === 429) {
+        return NextResponse.json(
+          { error: 'Reissue limit reached (maximum 3 per year). Contact support for help.' },
+          { status: 429 }
+        )
+      }
     }
     logError('account.reissue_failed', { orderId: order.id })
     return NextResponse.json(

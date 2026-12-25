@@ -6,6 +6,7 @@ import type { OrderStatus } from '@/lib/types'
 
 const VALID_STATUSES: OrderStatus[] = [
   'pending_payment',
+  'needs_manual_review',
   'fulfilment_failed',
   'active',
   'rejected',

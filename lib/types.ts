@@ -84,6 +84,7 @@ export type OrderStatus =
   | 'active'
   | 'rejected'
   | 'fulfilment_failed'
+  | 'needs_manual_review'
   | 'past_due'
   | 'canceled'
   | 'revoked'

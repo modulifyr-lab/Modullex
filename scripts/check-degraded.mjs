@@ -11,6 +11,7 @@ const EXPECTED_MISSING = [
   'SMTP_PASS',
   'LICENSE_SERVER_BASE_URL',
   'LICENSE_SERVER_SERVICE_KEY',
+  'PADDLE_API_KEY',
   'NEXT_PUBLIC_PADDLE_CLIENT_TOKEN',
   'PADDLE_WEBHOOK_SECRET',
 ]
@@ -92,8 +93,8 @@ async function verifyMode(label, extraEnv) {
   try {
     await waitForUrl(`${baseUrl}/`, 25000)
 
-    // 1. Marketing pages must return 200
-    for (const route of ['/', '/products/stockbill', '/products/planning-bord', '/terms', '/privacy', '/contact']) {
+    // 1. Marketing pages and /pay must return 200
+    for (const route of ['/', '/products/stockbill', '/products/planning-bord', '/terms', '/privacy', '/contact', '/pay']) {
       const res = await fetch(`${baseUrl}${route}`)
       assert(res.status === 200, `[${label}] ${route} expected 200, got ${res.status}`)
       const html = await res.text()
@@ -105,6 +106,12 @@ async function verifyMode(label, extraEnv) {
         assert(
           !html.includes('spots remaining'),
           `[${label}] ${route} founding offer counter must be hidden when DB is unconfigured`
+        )
+      }
+      if (route === '/pay') {
+        assert(
+          html.includes('Checkout is not open yet'),
+          `[${label}] /pay should show "Checkout is not open yet" when Paddle token is missing`
         )
       }
     }

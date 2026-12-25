@@ -2792,3 +2792,126 @@ textarea {
   margin-top: 2px;
 }
 
+/* ── /PAY CHECKOUT PAGE ──────────────────────────────────────────────────── */
+.pay-page {
+  padding: 96px 0 112px;
+  min-height: calc(100vh - 180px);
+  display: flex;
+  align-items: center;
+}
+
+.pay-card {
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 32px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.pay-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.pay-icon--success {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.pay-icon--error {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.pay-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+  margin: 6px 0 12px;
+}
+
+.pay-copy {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  margin: 0 0 24px;
+}
+
+.pay-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pay-actions a:focus-visible,
+.pay-actions button:focus-visible,
+.pay-trust-link:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+.pay-trust {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.pay-trust-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.4;
+}
+
+.pay-trust-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pay-trust-link {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pay-trust-link:hover {
+  color: var(--text-primary);
+}
+
+@media (max-width: 480px) {
+  .pay-page {
+    padding: 72px 0 80px;
+  }
+
+  .pay-card {
+    padding: 26px 20px;
+  }
+
+  .pay-title {
+    font-size: 22px;
+  }
+}
+

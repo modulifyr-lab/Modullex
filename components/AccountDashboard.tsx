@@ -30,7 +30,7 @@ interface AccountOrderItem {
   has_paddle_receipt: boolean
   activations: Array<{
     device_name: string
-    os: string | null
+    platform: string | null
     last_seen_at: string | null
   }>
 }
@@ -508,7 +508,7 @@ export default function AccountDashboard() {
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                                 <Monitor size={14} />
                                 {act.device_name}
-                                {act.os ? ` (${act.os})` : ''}
+                                {act.platform ? ` (${act.platform})` : ''}
                               </span>
                               <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
                                 Last seen: {formatDate(act.last_seen_at)}

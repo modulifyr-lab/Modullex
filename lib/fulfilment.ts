@@ -67,37 +67,68 @@ export async function fulfilOrder(params: {
       term,
     })
 
-    // 2. Persist non-sensitive license metadata immediately (never plaintext key)
+    const expiresAt = issued.expires_at !== undefined ? issued.expires_at : order.expires_at
+    const updatesUntil =
+      issued.updates_until !== undefined ? issued.updates_until : order.updates_until
+
+    // 2. If license already existed and no raw_key was returned, it was already delivered:
+    //    save license_id and key_last4, finish the order, and send no email.
+    if (issued.already_existed && !issued.raw_key) {
+      const finalized = await store.updateOrder(order.id, {
+        status: 'active',
+        license_id: issued.license_id,
+        key_last4: issued.key_last4,
+        expires_at: expiresAt,
+        updates_until: updatesUntil,
+        fulfilment_error: null,
+        rejection_reason: null,
+        approved_at: new Date().toISOString(),
+        approved_by: approvedBy ?? order.approved_by ?? source,
+      })
+      logInfo('fulfilment.succeeded', {
+        orderId: order.id,
+        source,
+        product: order.product_slug,
+        alreadyExisted: true,
+      })
+      return { ok: true, order: finalized }
+    }
+
+    if (!issued.raw_key) {
+      throw new Error('License server returned no license key for delivery.')
+    }
+
+    // 3. Persist non-sensitive license metadata immediately (never plaintext key)
     await store.updateOrder(order.id, {
       license_id: issued.license_id,
       key_last4: issued.key_last4,
-      expires_at: issued.expires_at,
-      updates_until: issued.updates_until,
+      expires_at: expiresAt,
+      updates_until: updatesUntil,
     })
 
-    // 3. Deliver full key strictly via email
+    // 4. Deliver full key strictly via email
     await sendLicenseDeliveryEmail({
       to: order.customer_email,
       customerName: order.customer_name || 'Customer',
       productName,
       planName,
       seats: order.seats,
-      licenseKey: issued.key,
+      licenseKey: issued.raw_key,
       orderId: order.id,
-      expiresAt: issued.expires_at,
-      updatesUntil: issued.updates_until,
+      expiresAt,
+      updatesUntil,
     })
 
-    // 4. Acknowledge delivery on license server
+    // 5. Acknowledge delivery on license server
     await ackLicense(issued.license_id)
 
-    // 5. Mark order active
+    // 6. Mark order active
     const finalized = await store.updateOrder(order.id, {
       status: 'active',
       license_id: issued.license_id,
       key_last4: issued.key_last4,
-      expires_at: issued.expires_at,
-      updates_until: issued.updates_until,
+      expires_at: expiresAt,
+      updates_until: updatesUntil,
       fulfilment_error: null,
       rejection_reason: null,
       approved_at: new Date().toISOString(),

@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST as checkoutPost } from '@/app/api/checkout/route'
@@ -16,6 +18,8 @@ import { POST as waitlistPost } from '@/app/api/waitlist/route'
 import { POST as contactPost } from '@/app/api/contact/route'
 import { GET as pricingGet } from '@/app/api/pricing/route'
 import { GET as healthGet } from '@/app/api/health/route'
+import PayCheckoutClient from '@/components/PayCheckoutClient'
+import { buildCsp } from '@/middleware'
 import { register as registerInstrumentation } from '@/instrumentation'
 import {
   __resetDbMissingLogTimerForTesting,
@@ -128,7 +132,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
             status: 'active',
             expires_at: null,
             updates_until: '2027-12-19T00:00:00.000Z',
-            key: FAKE_FULL_KEY,
+            raw_key: FAKE_FULL_KEY,
           }),
           { status: 201, headers: { 'content-type': 'application/json' } }
         )
@@ -150,28 +154,32 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
             status: 'active',
             expires_at: null,
             updates_until: '2027-12-19T00:00:00.000Z',
-            key: FAKE_REISSUED_KEY,
+            raw_key: FAKE_REISSUED_KEY,
           }),
           { status: 200 }
         )
       }
       if (url.includes('/api/v1/service/licenses?') && method === 'GET') {
         return new Response(
-          JSON.stringify([
-            {
-              license_id: 'lic_123',
-              external_ref: 'ref-test-1',
-              product_slug: 'stockbill',
-              plan_code: 'STD',
-              status: 'active',
-              key_last4: 'ABCD',
-              seats: getPlanSeats('stockbill', 'STD'),
-              seats_used: 1,
-              expires_at: null,
-              updates_until: '2027-12-19T00:00:00.000Z',
-              activations: [{ device_name: 'Counter PC', os: 'Windows', last_seen_at: '2026-12-18T10:00:00.000Z' }],
-            },
-          ]),
+          JSON.stringify({
+            items: [
+              {
+                external_ref: 'ref-test-1',
+                license_id: 'lic_123',
+                status: 'active',
+                key_last4: 'ABCD',
+                seats_used: 1,
+                max_activations: getPlanSeats('stockbill', 'STD'),
+                activations: [
+                  {
+                    device_name: 'Counter PC',
+                    platform: 'Windows',
+                    last_seen_at: '2026-12-18T10:00:00.000Z',
+                  },
+                ],
+              },
+            ],
+          }),
           { status: 200 }
         )
       }
@@ -600,6 +608,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
       'SMTP_PASS',
       'LICENSE_SERVER_BASE_URL',
       'LICENSE_SERVER_SERVICE_KEY',
+      'PADDLE_API_KEY',
       'NEXT_PUBLIC_PADDLE_CLIENT_TOKEN',
       'PADDLE_WEBHOOK_SECRET',
     ]) {
@@ -659,6 +668,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
           'SMTP_PASS',
           'LICENSE_SERVER_BASE_URL',
           'LICENSE_SERVER_SERVICE_KEY',
+          'PADDLE_API_KEY',
           'NEXT_PUBLIC_PADDLE_CLIENT_TOKEN',
           'PADDLE_WEBHOOK_SECRET',
         ])
@@ -698,6 +708,7 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
       process.env.SMTP_PASS = 'pass'
       process.env.LICENSE_SERVER_BASE_URL = 'https://license.example.com'
       process.env.LICENSE_SERVER_SERVICE_KEY = 'lic_key_value'
+      process.env.PADDLE_API_KEY = 'pdl_api_test_key'
       process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN = 'test_token'
       process.env.PADDLE_WEBHOOK_SECRET = 'whsec_test'
 
@@ -766,6 +777,20 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
     ).text()
     expect(accountText).not.toContain(FAKE_FULL_KEY)
     expect(accountText).toContain('ABCD')
+    const accountJson = JSON.parse(accountText) as {
+      orders: Array<{
+        seats_used: number | null
+        seats_total: number
+        activations: Array<{ device_name: string; platform: string | null; last_seen_at: string | null }>
+      }>
+    }
+    expect(accountJson.orders[0]?.seats_used).toBe(1)
+    expect(accountJson.orders[0]?.seats_total).toBe(getPlanSeats('stockbill', 'STD'))
+    expect(accountJson.orders[0]?.activations[0]).toEqual({
+      device_name: 'Counter PC',
+      platform: 'Windows',
+      last_seen_at: '2026-12-18T10:00:00.000Z',
+    })
 
     // Reissue does not contain full key in API response (only emailed)
     const reissueRes = await accountReissuePost(
@@ -776,6 +801,11 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
       })
     )
     expect(reissueRes.status).toBe(200)
+    const reissueCall = fetchCalls.find((c) => c.url.endsWith('/api/v1/service/licenses/reissue'))
+    expect(reissueCall?.body).toEqual({
+      external_ref: 'ref-test-1',
+      event_id: `reissue:${order.id}:lic_123`,
+    })
     const reissueText = await reissueRes.text()
     expect(reissueText).not.toContain(FAKE_REISSUED_KEY)
     expect(reissueText).toContain('WXYZ')
@@ -802,5 +832,545 @@ describe('Modullex alpha-hardening security & fulfilment suite', () => {
     expect(formatPlanSeatsSummary('planning-bord')).toBe(
       'Single (1 computer), Professional (5 computers), or Enterprise (25 computers)'
     )
+  })
+
+  it('13. /pay renders calm missing-token and missing-_ptxn states without network', () => {
+    const noTokenHtml = renderToStaticMarkup(
+      React.createElement(PayCheckoutClient, {
+        transactionId: 'txn_abc123',
+        clientToken: '',
+        paddleEnv: 'production',
+        supportEmail: 'support@example.com',
+        nonce: 'test-nonce',
+      })
+    )
+    expect(noTokenHtml).toContain('Checkout is not open yet')
+    expect(noTokenHtml).toContain('/products')
+    expect(noTokenHtml).toContain('support@example.com')
+    expect(noTokenHtml).toContain('Payments are handled by Paddle, our merchant of record.')
+
+    const noTxnHtml = renderToStaticMarkup(
+      React.createElement(PayCheckoutClient, {
+        transactionId: '',
+        clientToken: 'test_token_123',
+        paddleEnv: 'sandbox',
+        supportEmail: 'support@example.com',
+        nonce: 'test-nonce',
+      })
+    )
+    expect(noTxnHtml).toContain('No payment found for this link')
+    expect(noTxnHtml).toContain('/products')
+    expect(noTxnHtml).toContain('mailto:support@example.com')
+  })
+
+  it('14. CSP includes exact Paddle sources only on allowed directives with no unsafe-inline scripts', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const csp = buildCsp('nonce-xyz-123')
+    const directives = Object.fromEntries(
+      csp.split(';').map((part) => {
+        const trimmed = part.trim()
+        const idx = trimmed.indexOf(' ')
+        return [trimmed.slice(0, idx).toLowerCase(), trimmed.slice(idx + 1)]
+      })
+    )
+
+    expect(directives['script-src']).toContain("'nonce-nonce-xyz-123'")
+    expect(directives['script-src']).toContain('https://cdn.paddle.com')
+    expect(directives['script-src']).not.toContain("'unsafe-inline'")
+    expect(directives['script-src']).not.toContain("'unsafe-eval'")
+
+    expect(directives['frame-src']).toContain('https://buy.paddle.com')
+    expect(directives['frame-src']).toContain('https://sandbox-buy.paddle.com')
+    expect(directives['frame-src']).toContain('https://checkout.paddle.com')
+
+    expect(directives['connect-src']).toContain('https://checkout-service.paddle.com')
+    expect(directives['connect-src']).toContain('https://sandbox-checkout-service.paddle.com')
+    expect(directives['connect-src']).toContain('https://cdn.paddle.com')
+
+    expect(directives['style-src']).not.toContain('paddle.com')
+    expect(directives['img-src']).not.toContain('paddle.com')
+    expect(directives['frame-ancestors']).toBe("'none'")
+  })
+
+  it('15. Paddle checkout route returns 503 with no secrets when Paddle vars are missing', async () => {
+    delete process.env.PADDLE_API_KEY
+    delete process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
+    delete process.env.NEXT_PUBLIC_PADDLE_PRICE_STOCKBILL_STD
+
+    const res = await checkoutPost(
+      makeRequest('http://localhost/api/checkout', {
+        headers: { 'x-forwarded-for': '10.9.0.1' },
+        body: {
+          productSlug: 'stockbill',
+          planCode: 'STD',
+          interval: 'one_time',
+          paymentMethod: 'paddle',
+        },
+      })
+    )
+    expect(res.status).toBe(503)
+    const json = (await res.json()) as { success: boolean; message: string }
+    expect(json.success).toBe(false)
+    expect(json.message).toBe('Card checkout is not open yet.')
+    expect(JSON.stringify(json)).not.toContain('pdl_')
+  })
+
+  it('16. Paddle checkout creates a server transaction with custom_data and returns /pay?_ptxn=...', async () => {
+    process.env.PADDLE_API_KEY = 'pdl_secret_test_key'
+    process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN = 'test_client_token'
+    process.env.NEXT_PUBLIC_PADDLE_ENV = 'sandbox'
+    process.env.NEXT_PUBLIC_PADDLE_PRICE_STOCKBILL_PACK = 'pri_sb_pack'
+
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
+      fetchCalls.push({ url, method, body })
+
+      if (url === 'https://sandbox-api.paddle.com/transactions' && method === 'POST') {
+        expect((init?.headers as Record<string, string>)?.Authorization).toBe(
+          'Bearer pdl_secret_test_key'
+        )
+        return new Response(JSON.stringify({ data: { id: 'txn_test_server_01' } }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      return new Response('Not found', { status: 404 })
+    })
+
+    const res = await checkoutPost(
+      makeRequest('http://localhost/api/checkout', {
+        headers: { 'x-forwarded-for': '10.9.0.2' },
+        body: {
+          productSlug: 'stockbill',
+          planCode: 'PACK',
+          interval: 'one_time',
+          paymentMethod: 'paddle',
+          customerEmail: 'cardbuyer@example.com',
+          customerName: 'Card Buyer',
+        },
+      })
+    )
+    expect(res.status).toBe(201)
+    const data = (await res.json()) as {
+      success: boolean
+      transactionId: string
+      redirectUrl: string
+      orderRef: string
+    }
+    expect(data.success).toBe(true)
+    expect(data.transactionId).toBe('txn_test_server_01')
+    expect(data.redirectUrl).toBe('/pay?_ptxn=txn_test_server_01')
+    expect(JSON.stringify(data)).not.toContain('pdl_secret_test_key')
+
+    const paddleCall = fetchCalls.find((c) => c.url.endsWith('/transactions'))
+    expect(paddleCall?.body).toMatchObject({
+      items: [{ price_id: 'pri_sb_pack', quantity: 1 }],
+      custom_data: {
+        product: 'stockbill',
+        plan: 'PACK',
+        billing: 'one_time',
+        order_ref: data.orderRef,
+      },
+    })
+
+    const stored = await store.getOrderByExternalRef(data.orderRef)
+    expect(stored?.status).toBe('pending_payment')
+    expect(stored?.paddle_transaction_id).toBe('txn_test_server_01')
+  })
+
+  it('17. Webhook maps custom_data plan to license plan and marks unknown plans needs_manual_review', async () => {
+    // Valid custom_data mapping for planning-bord ENT yearly (even without matching env price ID)
+    const validPayload = JSON.stringify({
+      event_id: 'evt_custom_data_ok',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_custom_ok',
+        subscription_id: 'sub_custom_ok',
+        details: { totals: { total: '49000' } },
+        customer: { email: 'ent@example.com', name: 'Enterprise Buyer' },
+        custom_data: {
+          product: 'planning-bord',
+          plan: 'ENT',
+          billing: 'year',
+          order_ref: 'ref-custom-ent-1',
+        },
+        items: [{ price: { id: 'pri_unlisted' } }],
+      },
+    })
+
+    const okRes = await paddleWebhookPost(
+      makeRequest('http://localhost/api/webhooks/paddle', {
+        rawBody: validPayload,
+        headers: {
+          'paddle-signature': signPaddlePayload(validPayload, 'whsec_primary_test'),
+        },
+      })
+    )
+    expect(okRes.status).toBe(200)
+    const licenseCall = fetchCalls.find((c) => c.url.endsWith('/api/v1/service/licenses'))
+    expect(licenseCall?.body).toMatchObject({
+      product_slug: 'planning-bord',
+      plan_code: 'ENT',
+      external_ref: 'ref-custom-ent-1',
+    })
+
+    // Unknown plan goes to needs_manual_review with HTTP 200 so payment is never lost
+    const unknownPayload = JSON.stringify({
+      event_id: 'evt_unknown_plan',
+      event_type: 'transaction.completed',
+      data: {
+        id: 'txn_unknown_plan',
+        details: { totals: { total: '9900' } },
+        customer: { email: 'review@example.com', name: 'Review Buyer' },
+        custom_data: {
+          product: 'stockbill',
+          plan: 'MYSTERY_PLAN',
+          billing: 'one_time',
+          order_ref: 'ref-review-1',
+        },
+        items: [{ price: { id: 'pri_also_unknown' } }],
+      },
+    })
+
+    const reviewRes = await paddleWebhookPost(
+      makeRequest('http://localhost/api/webhooks/paddle', {
+        rawBody: unknownPayload,
+        headers: {
+          'paddle-signature': signPaddlePayload(unknownPayload, 'whsec_primary_test'),
+        },
+      })
+    )
+    expect(reviewRes.status).toBe(200)
+    const reviewJson = (await reviewRes.json()) as { status: string; orderId: string }
+    expect(reviewJson.status).toBe('needs_manual_review')
+
+    const reviewOrder = await store.getOrderByExternalRef('ref-review-1')
+    expect(reviewOrder?.status).toBe('needs_manual_review')
+    expect(reviewOrder?.paddle_transaction_id).toBe('txn_unknown_plan')
+  })
+
+  it('18. Issue with already_existed: true and no raw_key finishes order without emailing', async () => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      const method = init?.method ?? 'GET'
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
+      fetchCalls.push({ url, method, body })
+
+      if (url.endsWith('/api/v1/service/licenses') && method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            license_id: 'lic_existing_99',
+            key_last4: '9876',
+            status: 'active',
+            expires_at: null,
+            updates_until: '2027-12-19T00:00:00.000Z',
+            already_existed: true,
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      }
+      return new Response('Unexpected call', { status: 500 })
+    })
+
+    const order = await store.createOrder({
+      external_ref: 'ref-already-existed-1',
+      product_slug: 'stockbill',
+      plan_code: 'STD',
+      billing_model: 'one-time',
+      billing_interval: 'one_time',
+      seats: getPlanSeats('stockbill', 'STD'),
+      status: 'pending_payment',
+      amount: 9999,
+      currency: 'NPR',
+      payment_method: 'esewa',
+      payment_reference: 'ALREADY-EXISTED-REF',
+      customer_name: 'Existing Buyer',
+      customer_email: 'existing@example.com',
+    })
+
+    const owner = await createAuthSession('owner@example.com', 'admin')
+    const res = await adminApprovePost(
+      makeRequest(`http://localhost/api/admin/orders/${order.id}/approve`, {
+        headers: { [CSRF_HEADER_NAME]: owner.session.csrf_token },
+        cookies: { [ADMIN_COOKIE_NAME]: owner.token },
+      }),
+      { params: Promise.resolve({ id: order.id }) }
+    )
+    expect(res.status).toBe(200)
+
+    const updated = await store.getOrderById(order.id)
+    expect(updated?.status).toBe('active')
+    expect(updated?.license_id).toBe('lic_existing_99')
+    expect(updated?.key_last4).toBe('9876')
+    expect(sentEmails.length).toBe(0)
+    expect(fetchCalls.some((c) => c.url.includes('/ack'))).toBe(false)
+  })
+
+  it('19. Reissue sends external_ref + event_id, saves license_id only after email succeeds, and maps 409 error codes', async () => {
+    const order = await store.createOrder({
+      external_ref: 'ref-reissue-retry-1',
+      product_slug: 'stockbill',
+      plan_code: 'STD',
+      billing_model: 'one-time',
+      billing_interval: 'one_time',
+      seats: getPlanSeats('stockbill', 'STD'),
+      status: 'active',
+      amount: 75,
+      currency: 'USD',
+      payment_method: 'paddle',
+      customer_name: 'Retry Buyer',
+      customer_email: 'retry@example.com',
+    })
+    await store.updateOrder(order.id, {
+      license_id: 'lic_orig_1',
+      key_last4: '1111',
+    })
+
+    const customer = await createAuthSession('retry@example.com', 'account')
+
+    // 1. Fail email on first attempt -> license_id must stay lic_orig_1
+    __setEmailSenderForTesting(async () => {
+      throw new Error('SMTP temporarily unavailable')
+    })
+
+    const failRes = await accountReissuePost(
+      makeRequest('http://localhost/api/account/reissue', {
+        headers: { [CSRF_HEADER_NAME]: customer.session.csrf_token },
+        cookies: { [ACCOUNT_COOKIE_NAME]: customer.token },
+        body: { orderId: order.id },
+      })
+    )
+    expect(failRes.status).toBe(502)
+    expect((await store.getOrderById(order.id))?.license_id).toBe('lic_orig_1')
+    expect((await store.getOrderById(order.id))?.key_last4).toBe('1111')
+
+    // 2. Retry succeeds with identical event_id and NOW updates license_id
+    __setEmailSenderForTesting(async (msg) => {
+      sentEmails.push(msg)
+    })
+
+    const okRes = await accountReissuePost(
+      makeRequest('http://localhost/api/account/reissue', {
+        headers: { [CSRF_HEADER_NAME]: customer.session.csrf_token },
+        cookies: { [ACCOUNT_COOKIE_NAME]: customer.token },
+        body: { orderId: order.id },
+      })
+    )
+    expect(okRes.status).toBe(200)
+    const reissueCalls = fetchCalls.filter((c) => c.url.endsWith('/api/v1/service/licenses/reissue'))
+    expect(reissueCalls.length).toBe(2)
+    const expectedPayload = {
+      external_ref: 'ref-reissue-retry-1',
+      event_id: `reissue:${order.id}:lic_orig_1`,
+    }
+    expect(reissueCalls[0]?.body).toEqual(expectedPayload)
+    expect(reissueCalls[1]?.body).toEqual(expectedPayload)
+    expect((await store.getOrderById(order.id))?.license_id).toBe('lic_456')
+    expect((await store.getOrderById(order.id))?.key_last4).toBe('WXYZ')
+    expect(sentEmails.some((e) => e.text.includes(FAKE_REISSUED_KEY))).toBe(true)
+
+    // 3. 409 error codes return customer-friendly messages
+    const cases = [
+      { code: 'REISSUE_IN_PROGRESS', expected: /try again shortly/i },
+      { code: 'LICENSE_REVOKED', expected: /contact support/i },
+      { code: 'LICENSE_SUSPENDED', expected: /contact support/i },
+    ] as const
+
+    for (const c of cases) {
+      vi.stubGlobal('fetch', async () =>
+        new Response(JSON.stringify({ code: c.code }), {
+          status: 409,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+      const res = await accountReissuePost(
+        makeRequest('http://localhost/api/account/reissue', {
+          headers: { [CSRF_HEADER_NAME]: customer.session.csrf_token },
+          cookies: { [ACCOUNT_COOKIE_NAME]: customer.token },
+          body: { orderId: order.id },
+        })
+      )
+      expect(res.status).toBe(409)
+      const json = (await res.json()) as { error: string }
+      expect(json.error).toMatch(c.expected)
+    }
+  })
+
+  it('20. License lookup returns empty list on 404 and maps items/max_activations/platform', async () => {
+    const order = await store.createOrder({
+      external_ref: 'ref-lookup-404',
+      product_slug: 'planning-bord',
+      plan_code: 'PRO',
+      billing_model: 'subscription',
+      billing_interval: 'month',
+      seats: getPlanSeats('planning-bord', 'PRO'),
+      status: 'active',
+      amount: 25,
+      currency: 'USD',
+      payment_method: 'paddle',
+      customer_name: 'Lookup Buyer',
+      customer_email: 'lookup@example.com',
+    })
+
+    const customer = await createAuthSession('lookup@example.com', 'account')
+
+    // 404 means no license (NOT an outage)
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }))
+    const res404 = await accountOrdersGet(
+      makeRequest('http://localhost/api/account/orders', {
+        method: 'GET',
+        cookies: { [ACCOUNT_COOKIE_NAME]: customer.token },
+      })
+    )
+    expect(res404.status).toBe(200)
+    const json404 = (await res404.json()) as {
+      licenseLookupUnavailable: boolean
+      orders: Array<{ id: string; seats_used: number | null; seats_total: number; activations: unknown[] }>
+    }
+    expect(json404.licenseLookupUnavailable).toBe(false)
+    expect(json404.orders[0]?.id).toBe(order.id)
+    expect(json404.orders[0]?.seats_used).toBeNull()
+    expect(json404.orders[0]?.seats_total).toBe(getPlanSeats('planning-bord', 'PRO'))
+    expect(json404.orders[0]?.activations).toEqual([])
+
+    // { items: [...] } populates max_activations, seats_used, platform
+    vi.stubGlobal('fetch', async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              external_ref: 'ref-lookup-404',
+              license_id: 'lic_pb_1',
+              status: 'active',
+              key_last4: '5555',
+              seats_used: 2,
+              max_activations: 5,
+              activations: [
+                {
+                  device_name: 'Office Workstation',
+                  platform: 'win32',
+                  last_seen_at: '2026-12-20T09:00:00.000Z',
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    )
+    const resOk = await accountOrdersGet(
+      makeRequest('http://localhost/api/account/orders', {
+        method: 'GET',
+        cookies: { [ACCOUNT_COOKIE_NAME]: customer.token },
+      })
+    )
+    expect(resOk.status).toBe(200)
+    const jsonOk = (await resOk.json()) as {
+      licenseLookupUnavailable: boolean
+      orders: Array<{
+        key_last4: string | null
+        seats_used: number | null
+        seats_total: number
+        activations: Array<{ device_name: string; platform: string | null; last_seen_at: string | null }>
+      }>
+    }
+    expect(jsonOk.licenseLookupUnavailable).toBe(false)
+    expect(jsonOk.orders[0]?.key_last4).toBe('5555')
+    expect(jsonOk.orders[0]?.seats_used).toBe(2)
+    expect(jsonOk.orders[0]?.seats_total).toBe(5)
+    expect(jsonOk.orders[0]?.activations).toEqual([
+      {
+        device_name: 'Office Workstation',
+        platform: 'win32',
+        last_seen_at: '2026-12-20T09:00:00.000Z',
+      },
+    ])
+  })
+
+  it('21. Pending refund created then approved via adjustment.updated revokes license exactly once', async () => {
+    const order = await store.createOrder({
+      external_ref: 'paddle:txn_ref_delayed',
+      product_slug: 'stockbill',
+      plan_code: 'STD',
+      billing_model: 'one-time',
+      billing_interval: 'one_time',
+      seats: getPlanSeats('stockbill', 'STD'),
+      status: 'active',
+      amount: 75,
+      currency: 'USD',
+      payment_method: 'paddle',
+      paddle_transaction_id: 'txn_ref_delayed',
+      customer_name: 'Delayed Refund User',
+      customer_email: 'delayed@example.com',
+    })
+
+    // 1. adjustment.created as pending -> must NOT revoke
+    const pendingRaw = JSON.stringify({
+      event_id: 'evt_refund_pending_1',
+      event_type: 'adjustment.created',
+      data: {
+        id: 'adj_delayed_1',
+        action: 'refund',
+        status: 'pending',
+        transaction_id: 'txn_ref_delayed',
+      },
+    })
+    const pendingRes = await paddleWebhookPost(
+      makeRequest('http://localhost/api/webhooks/paddle', {
+        rawBody: pendingRaw,
+        headers: { 'paddle-signature': signPaddlePayload(pendingRaw, 'whsec_primary_test') },
+      })
+    )
+    expect(pendingRes.status).toBe(200)
+    expect(fetchCalls.filter((c) => c.url.endsWith('/api/v1/service/licenses/revoke')).length).toBe(0)
+    expect((await store.getOrderById(order.id))?.status).toBe('active')
+
+    // 2. adjustment.updated as approved -> MUST revoke once
+    const approvedRaw = JSON.stringify({
+      event_id: 'evt_refund_approved_2',
+      event_type: 'adjustment.updated',
+      data: {
+        id: 'adj_delayed_1',
+        action: 'refund',
+        status: 'approved',
+        transaction_id: 'txn_ref_delayed',
+      },
+    })
+    const approvedRes = await paddleWebhookPost(
+      makeRequest('http://localhost/api/webhooks/paddle', {
+        rawBody: approvedRaw,
+        headers: { 'paddle-signature': signPaddlePayload(approvedRaw, 'whsec_primary_test') },
+      })
+    )
+    expect(approvedRes.status).toBe(200)
+    const revokeCallsAfterApproval = fetchCalls.filter((c) =>
+      c.url.endsWith('/api/v1/service/licenses/revoke')
+    )
+    expect(revokeCallsAfterApproval.length).toBe(1)
+    expect(revokeCallsAfterApproval[0]?.body?.external_ref).toBe('paddle:txn_ref_delayed')
+    expect((await store.getOrderById(order.id))?.status).toBe('revoked')
+
+    // 3. Follow-up adjustment.updated as completed (new event_id, same refund) -> must NOT revoke again
+    const completedRaw = JSON.stringify({
+      event_id: 'evt_refund_completed_3',
+      event_type: 'adjustment.updated',
+      data: {
+        id: 'adj_delayed_1',
+        action: 'refund',
+        status: 'completed',
+        transaction_id: 'txn_ref_delayed',
+      },
+    })
+    const completedRes = await paddleWebhookPost(
+      makeRequest('http://localhost/api/webhooks/paddle', {
+        rawBody: completedRaw,
+        headers: { 'paddle-signature': signPaddlePayload(completedRaw, 'whsec_primary_test') },
+      })
+    )
+    expect(completedRes.status).toBe(200)
+    expect(fetchCalls.filter((c) => c.url.endsWith('/api/v1/service/licenses/revoke')).length).toBe(1)
+    expect((await store.getOrderById(order.id))?.status).toBe('revoked')
   })
 })

@@ -9,6 +9,7 @@ import {
   getPublicNprGateways,
   getTaxConfig,
   isFoundingOfferEnabled,
+  isPaddleServerCheckoutConfigured,
   STOCKBILL_FOUNDING_LIMIT,
 } from '@/lib/config'
 import { PRODUCTS, getProductBySlug } from '@/lib/data'
@@ -160,9 +161,7 @@ export default async function ProductDetailPage({
           initialFoundingRemaining={foundingRemaining}
           initialNprGateways={getPublicNprGateways()}
           initialPaddlePrices={getPublicPaddlePriceMap()}
-          initialPaddleConfigured={Boolean(
-            (process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?? '').trim()
-          )}
+          initialPaddleConfigured={isPaddleServerCheckoutConfigured()}
           initialTax={getTaxConfig()}
         />
       </main>

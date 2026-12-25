@@ -33,6 +33,7 @@ interface AdminOrderItem {
 
 const FILTER_TABS: Array<{ key: string; label: string }> = [
   { key: 'pending_payment', label: 'Pending Payment' },
+  { key: 'needs_manual_review', label: 'Needs Manual Review' },
   { key: 'fulfilment_failed', label: 'Fulfilment Failed' },
   { key: 'active', label: 'Active' },
   { key: 'rejected', label: 'Rejected' },
