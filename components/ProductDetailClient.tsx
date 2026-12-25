@@ -23,6 +23,7 @@ type DetailTab = 'overview' | 'specs' | 'downloads' | 'faq'
 interface ProductDetailClientProps {
   product: Product
   initialRelease: ProductReleaseInfo | null
+  initialReleases?: ProductReleaseInfo[]
   initialDatabaseConfigured: boolean
   initialFoundingEnabled: boolean
   initialFoundingRemaining: number
@@ -35,6 +36,7 @@ interface ProductDetailClientProps {
 export default function ProductDetailClient({
   product,
   initialRelease,
+  initialReleases,
   initialDatabaseConfigured,
   initialFoundingEnabled,
   initialFoundingRemaining,
@@ -56,7 +58,15 @@ export default function ProductDetailClient({
   )
   const [drawerOpen, setDrawerOpen] = useState(false)
 
-  const [releaseInfo, setReleaseInfo] = useState<ProductReleaseInfo | null>(initialRelease)
+  const [releases, setReleases] = useState<ProductReleaseInfo[]>(
+    initialReleases && initialReleases.length > 0
+      ? initialReleases
+      : initialRelease
+        ? [initialRelease]
+        : []
+  )
+  const releaseInfo = releases[0] ?? null
+  const olderReleases = releases.slice(1)
   const [databaseConfigured, setDatabaseConfigured] = useState(initialDatabaseConfigured)
   const [foundingEnabled, setFoundingEnabled] = useState(initialFoundingEnabled)
   const [foundingRemaining, setFoundingRemaining] = useState(initialFoundingRemaining)
@@ -93,9 +103,14 @@ export default function ProductDetailClient({
     fetch('/api/releases')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!active || !data?.products) return
-        const rel = data.products[product.slug] ?? null
-        setReleaseInfo(rel)
+        if (!active || !data) return
+        const list = data.releases?.[product.slug]
+        if (Array.isArray(list)) {
+          setReleases(list)
+          return
+        }
+        const rel = data.products?.[product.slug] ?? null
+        setReleases(rel ? [rel] : [])
       })
       .catch(() => undefined)
 
@@ -375,61 +390,159 @@ export default function ProductDetailClient({
                   </p>
 
                   {releaseInfo && releaseInfo.artifacts.length > 0 ? (
-                    <div className="portal-download-list">
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                        Current release: {releaseInfo.version}
-                        {releaseInfo.releasedAt ? ` · ${releaseInfo.releasedAt}` : ''}
-                      </div>
-                      {releaseInfo.artifacts.map((artifact) => (
-                        <div key={artifact.fileName} className="portal-download-row">
-                          <div style={{ minWidth: 0 }}>
-                            <div className="portal-dl-os">
-                              {artifact.os}
-                              {artifact.arch ? ` (${artifact.arch})` : ''}
-                              {artifact.sizeLabel ? (
-                                <span style={{ color: 'var(--text-muted)' }}>
-                                  {' '}
-                                  · {artifact.sizeLabel}
-                                </span>
-                              ) : null}
+                    <>
+                      <div className="portal-download-list">
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                          Current release: {releaseInfo.version}
+                          {releaseInfo.releasedAt ? ` · ${releaseInfo.releasedAt}` : ''}
+                        </div>
+                        {releaseInfo.artifacts.map((artifact) => (
+                          <div key={artifact.fileName} className="portal-download-row">
+                            <div style={{ minWidth: 0 }}>
+                              <div className="portal-dl-os">
+                                {artifact.os}
+                                {artifact.arch ? ` (${artifact.arch})` : ''}
+                                {artifact.sizeLabel ? (
+                                  <span style={{ color: 'var(--text-muted)' }}>
+                                    {' '}
+                                    · {artifact.sizeLabel}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="portal-dl-file">{artifact.fileName}</div>
+                              {artifact.sha256 && (
+                                <div
+                                  style={{
+                                    fontFamily: 'var(--font-mono)',
+                                    fontSize: '11px',
+                                    color: 'var(--text-muted)',
+                                    marginTop: '6px',
+                                    wordBreak: 'break-all',
+                                  }}
+                                >
+                                  SHA-256: {artifact.sha256}
+                                </div>
+                              )}
+                              {artifact.notes && (
+                                <p
+                                  style={{
+                                    fontSize: '12px',
+                                    color: 'var(--text-secondary)',
+                                    marginTop: '4px',
+                                  }}
+                                >
+                                  {artifact.notes}
+                                </p>
+                              )}
                             </div>
-                            <div className="portal-dl-file">{artifact.fileName}</div>
-                            {artifact.sha256 && (
+                            <a
+                              href={artifact.url}
+                              className="btn-primary btn-sm"
+                              rel="noopener noreferrer"
+                            >
+                              <Download size={13} />
+                              Download free trial
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+
+                      {olderReleases.length > 0 && (
+                        <div className="portal-download-list" style={{ marginTop: '6px' }}>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                            Older versions
+                          </div>
+                          {olderReleases.map((oldRelease) => (
+                            <div
+                              key={oldRelease.tagName}
+                              style={{
+                                border: '1px solid var(--border-subtle)',
+                                background: 'var(--surface-2)',
+                                padding: '14px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '10px',
+                              }}
+                            >
                               <div
                                 style={{
-                                  fontFamily: 'var(--font-mono)',
-                                  fontSize: '11px',
-                                  color: 'var(--text-muted)',
-                                  marginTop: '6px',
-                                  wordBreak: 'break-all',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'flex-start',
+                                  flexWrap: 'wrap',
+                                  gap: '8px',
                                 }}
                               >
-                                SHA-256: {artifact.sha256}
+                                <div
+                                  style={{
+                                    fontSize: '13px',
+                                    fontFamily: 'var(--font-mono)',
+                                    color: 'var(--text-primary)',
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {oldRelease.version}
+                                  {oldRelease.releasedAt ? (
+                                    <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                                      {' '}
+                                      · {oldRelease.releasedAt}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p
+                                  style={{
+                                    fontSize: '12px',
+                                    color: 'var(--accent-amber)',
+                                    margin: 0,
+                                    lineHeight: 1.45,
+                                  }}
+                                >
+                                  Back up your data first. An older version may not open data saved by a newer one.
+                                </p>
                               </div>
-                            )}
-                            {artifact.notes && (
-                              <p
-                                style={{
-                                  fontSize: '12px',
-                                  color: 'var(--text-secondary)',
-                                  marginTop: '4px',
-                                }}
-                              >
-                                {artifact.notes}
-                              </p>
-                            )}
-                          </div>
-                          <a
-                            href={artifact.url}
-                            className="btn-primary btn-sm"
-                            rel="noopener noreferrer"
-                          >
-                            <Download size={13} />
-                            Download free trial
-                          </a>
+                              {oldRelease.artifacts.map((artifact) => (
+                                <div key={`${oldRelease.tagName}-${artifact.fileName}`} className="portal-download-row">
+                                  <div style={{ minWidth: 0 }}>
+                                    <div className="portal-dl-os">
+                                      {artifact.os}
+                                      {artifact.arch ? ` (${artifact.arch})` : ''}
+                                      {artifact.sizeLabel ? (
+                                        <span style={{ color: 'var(--text-muted)' }}>
+                                          {' '}
+                                          · {artifact.sizeLabel}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <div className="portal-dl-file">{artifact.fileName}</div>
+                                    {artifact.sha256 && (
+                                      <div
+                                        style={{
+                                          fontFamily: 'var(--font-mono)',
+                                          fontSize: '11px',
+                                          color: 'var(--text-muted)',
+                                          marginTop: '6px',
+                                          wordBreak: 'break-all',
+                                        }}
+                                      >
+                                        SHA-256: {artifact.sha256}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <a
+                                    href={artifact.url}
+                                    className="btn-ghost btn-sm"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <Download size={13} />
+                                    Download
+                                  </a>
+                                </div>
+                              ))}
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   ) : (
                     <div
                       style={{
@@ -441,8 +554,8 @@ export default function ProductDetailClient({
                         lineHeight: 1.6,
                       }}
                     >
-                      Installer downloads are not published yet. Check back once the
-                      release manifest is published.
+                      Installer downloads are not published yet. Check back once a
+                      release is published.
                     </div>
                   )}
 

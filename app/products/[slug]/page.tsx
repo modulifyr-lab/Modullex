@@ -24,7 +24,7 @@ import {
   getPlansForProduct,
   getPublicPaddlePriceMap,
 } from '@/lib/pricing'
-import { fetchProductRelease } from '@/lib/releases'
+import { fetchProductReleases } from '@/lib/releases'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,7 +65,8 @@ export default async function ProductDetailPage({
   }
 
   const nonce = (await headers()).get('x-nonce') ?? undefined
-  const release = await fetchProductRelease(product.slug)
+  const releases = await fetchProductReleases(product.slug)
+  const release = releases[0] ?? null
   const databaseConfigured = isDatabaseAvailable()
   const foundingEnabled = databaseConfigured && isFoundingOfferEnabled()
   let foundingRemaining = 0
@@ -156,6 +157,7 @@ export default async function ProductDetailPage({
         <ProductDetailClient
           product={product}
           initialRelease={release}
+          initialReleases={releases}
           initialDatabaseConfigured={databaseConfigured}
           initialFoundingEnabled={foundingEnabled}
           initialFoundingRemaining={foundingRemaining}

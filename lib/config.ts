@@ -46,6 +46,27 @@ export function getReleasesBaseUrl(): string {
     .replace(/\/+$/, '')
 }
 
+export function getGitHubReleasesToken(): string {
+  return (process.env.GITHUB_RELEASES_TOKEN ?? '').trim()
+}
+
+export function getGitHubReleaseRepo(productSlug: 'stockbill' | 'planning-bord'): string {
+  const raw =
+    productSlug === 'stockbill'
+      ? (process.env.GITHUB_REPO_STOCKBILL ?? '')
+      : (process.env.GITHUB_REPO_PLANNING_BORD ?? '')
+  const trimmed = raw.trim().replace(/^\/+|\/+$/g, '')
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed) ? trimmed : ''
+}
+
+export function getMinReleaseVersion(productSlug: 'stockbill' | 'planning-bord'): string {
+  const raw =
+    productSlug === 'stockbill'
+      ? (process.env.MIN_VERSION_STOCKBILL ?? '')
+      : (process.env.MIN_VERSION_PLANNING_BORD ?? '')
+  return raw.trim()
+}
+
 export function getOwnerEmails(): string[] {
   const raw = process.env.OWNER_EMAILS ?? ''
   return raw
