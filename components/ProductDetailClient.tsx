@@ -20,6 +20,44 @@ import { useCurrency } from '@/components/CurrencyProvider'
 
 type DetailTab = 'overview' | 'specs' | 'downloads' | 'faq'
 
+export function ChecksumToggle({ sha256 }: { sha256: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div style={{ marginTop: '6px' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        style={{
+          background: 'none',
+          border: 'none',
+          padding: 0,
+          fontSize: '12px',
+          fontFamily: 'var(--font-mono)',
+          color: 'var(--text-muted)',
+          textDecoration: 'underline',
+          cursor: 'pointer',
+        }}
+      >
+        {open ? 'Hide checksum' : 'Show checksum'}
+      </button>
+      {open && (
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: '11px',
+            color: 'var(--text-muted)',
+            marginTop: '4px',
+            wordBreak: 'break-all',
+          }}
+        >
+          SHA-256: {sha256}
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface ProductDetailClientProps {
   product: Product
   initialRelease: ProductReleaseInfo | null
@@ -410,19 +448,7 @@ export default function ProductDetailClient({
                                 ) : null}
                               </div>
                               <div className="portal-dl-file">{artifact.fileName}</div>
-                              {artifact.sha256 && (
-                                <div
-                                  style={{
-                                    fontFamily: 'var(--font-mono)',
-                                    fontSize: '11px',
-                                    color: 'var(--text-muted)',
-                                    marginTop: '6px',
-                                    wordBreak: 'break-all',
-                                  }}
-                                >
-                                  SHA-256: {artifact.sha256}
-                                </div>
-                              )}
+                              {artifact.sha256 && <ChecksumToggle sha256={artifact.sha256} />}
                               {artifact.notes && (
                                 <p
                                   style={{
@@ -514,19 +540,7 @@ export default function ProductDetailClient({
                                       ) : null}
                                     </div>
                                     <div className="portal-dl-file">{artifact.fileName}</div>
-                                    {artifact.sha256 && (
-                                      <div
-                                        style={{
-                                          fontFamily: 'var(--font-mono)',
-                                          fontSize: '11px',
-                                          color: 'var(--text-muted)',
-                                          marginTop: '6px',
-                                          wordBreak: 'break-all',
-                                        }}
-                                      >
-                                        SHA-256: {artifact.sha256}
-                                      </div>
-                                    )}
+                                    {artifact.sha256 && <ChecksumToggle sha256={artifact.sha256} />}
                                   </div>
                                   <a
                                     href={artifact.url}

@@ -186,25 +186,75 @@ function formatBytes(bytes: number): string {
   return `${Math.max(1, Math.round(kb))} KB`
 }
 
-function inferOsLabel(fileName: string): string {
+function isMacZipFile(fileName: string, releaseHasDmg: boolean): boolean {
   const lower = fileName.toLowerCase()
-  if (lower.endsWith('.exe') || lower.endsWith('.msi')) return 'Windows'
-  if (lower.endsWith('.dmg') || lower.endsWith('.pkg')) return 'macOS'
+  if (!lower.endsWith('.zip')) return false
+  if (
+    lower.includes('win') ||
+    lower.includes('windows') ||
+    lower.includes('win32') ||
+    lower.includes('ia32') ||
+    lower.includes('portable')
+  ) {
+    return false
+  }
+  if (
+    lower.includes('mac') ||
+    lower.includes('darwin') ||
+    lower.includes('osx') ||
+    lower.includes('arm64') ||
+    lower.includes('aarch64')
+  ) {
+    return true
+  }
+  return releaseHasDmg
+}
+
+function isMacFile(fileName: string, releaseHasDmg: boolean): boolean {
+  const lower = fileName.toLowerCase()
+  return lower.endsWith('.dmg') || lower.endsWith('.pkg') || isMacZipFile(fileName, releaseHasDmg)
+}
+
+function inferOsLabel(fileName: string, releaseHasDmg: boolean): string {
+  const lower = fileName.toLowerCase()
+  if (lower.endsWith('.msi')) return 'Windows installer (recommended)'
+  if (lower.endsWith('.exe')) {
+    return lower.includes('portable')
+      ? 'Windows portable (no install)'
+      : 'Windows installer (recommended)'
+  }
+  if (isMacFile(fileName, releaseHasDmg)) {
+    if (lower.includes('arm64') || lower.includes('aarch64')) {
+      return 'macOS (Apple Silicon)'
+    }
+    return 'macOS'
+  }
   if (lower.endsWith('.appimage') || lower.endsWith('.deb') || lower.endsWith('.rpm')) return 'Linux'
   if (lower.endsWith('.zip')) {
-    if (lower.includes('mac') || lower.includes('darwin') || lower.includes('osx')) return 'macOS'
     if (lower.includes('linux')) return 'Linux'
+    if (lower.includes('portable')) return 'Windows portable (no install)'
     return 'Windows'
   }
   return 'Desktop'
 }
 
-function inferArchLabel(fileName: string): string | undefined {
+function inferArchLabel(fileName: string, osLabel: string): string | undefined {
+  if (osLabel === 'macOS (Apple Silicon)') return undefined
   const lower = fileName.toLowerCase()
   if (lower.includes('arm64') || lower.includes('aarch64')) return 'arm64'
   if (lower.includes('x86_64') || lower.includes('amd64') || lower.includes('x64')) return 'x64'
   if (lower.includes('ia32') || lower.includes('x86') || lower.includes('win32')) return 'x86'
   return undefined
+}
+
+function artifactSortRank(osLabel: string): number {
+  if (osLabel === 'Windows installer (recommended)') return 0
+  if (osLabel === 'Windows portable (no install)') return 1
+  if (osLabel === 'Windows') return 2
+  if (osLabel === 'macOS (Apple Silicon)') return 3
+  if (osLabel === 'macOS') return 4
+  if (osLabel === 'Linux') return 5
+  return 6
 }
 
 function extractSha256(digest?: string | null): string | undefined {
@@ -253,18 +303,29 @@ export function normalizeGitHubReleases(
     if (minVersion && !isVersionAtLeast(tagName, minVersion)) continue
 
     const rawAssets = Array.isArray(rel.assets) ? rel.assets : []
-    const installerAssets: CachedAssetEntry[] = []
-    const updateAssets: CachedAssetEntry[] = []
+    const parsedAssets: CachedAssetEntry[] = []
 
     for (const rawAsset of rawAssets) {
       if (!rawAsset || typeof rawAsset !== 'object') continue
       const parsed = toCachedAsset(rawAsset as GitHubReleaseAsset)
-      if (!parsed) continue
-      if (isAllowedInstallerFile(parsed.name)) {
-        installerAssets.push(parsed)
-      }
+      if (parsed) parsedAssets.push(parsed)
+    }
+
+    const releaseHasDmg = parsedAssets.some((a) => a.name.toLowerCase().endsWith('.dmg'))
+    const installerAssets: CachedAssetEntry[] = []
+    const updateAssets: CachedAssetEntry[] = []
+
+    for (const parsed of parsedAssets) {
       if (isAllowedUpdateFile(parsed.name)) {
         updateAssets.push(parsed)
+      }
+      if (isAllowedInstallerFile(parsed.name)) {
+        // Hide macOS .zip from public download buttons when a .dmg is present;
+        // it remains in updateAssets for the macOS auto-updater.
+        if (releaseHasDmg && isMacZipFile(parsed.name, releaseHasDmg)) {
+          continue
+        }
+        installerAssets.push(parsed)
       }
     }
 
@@ -297,20 +358,32 @@ export function normalizeGitHubReleases(
 }
 
 function toPublicReleaseInfo(entry: CachedReleaseEntry): ProductReleaseInfo {
-  return {
-    productSlug: entry.productSlug,
-    version: entry.version,
-    tagName: entry.tagName,
-    releasedAt: entry.releasedAt,
-    artifacts: entry.installerAssets.map((asset) => ({
-      os: inferOsLabel(asset.name),
-      arch: inferArchLabel(asset.name),
+  const releaseHasDmg = entry.installerAssets.some((a) => a.name.toLowerCase().endsWith('.dmg'))
+  const artifacts: ReleaseArtifact[] = entry.installerAssets.map((asset) => {
+    const os = inferOsLabel(asset.name, releaseHasDmg)
+    return {
+      os,
+      arch: inferArchLabel(asset.name, os),
       fileName: asset.name,
       url: `/api/downloads/${encodeURIComponent(entry.productSlug)}/${encodeURIComponent(entry.tagName)}/${encodeURIComponent(asset.name)}`,
       sizeBytes: asset.sizeBytes,
       sizeLabel: asset.sizeLabel,
       sha256: asset.sha256,
-    })),
+    }
+  })
+
+  artifacts.sort((a, b) => {
+    const rankDiff = artifactSortRank(a.os) - artifactSortRank(b.os)
+    if (rankDiff !== 0) return rankDiff
+    return a.fileName.localeCompare(b.fileName)
+  })
+
+  return {
+    productSlug: entry.productSlug,
+    version: entry.version,
+    tagName: entry.tagName,
+    releasedAt: entry.releasedAt,
+    artifacts,
   }
 }
 

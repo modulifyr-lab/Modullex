@@ -1,8 +1,11 @@
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET as releasesGet } from '@/app/api/releases/route'
 import { GET as downloadGet } from '@/app/api/downloads/[product]/[tag]/[file]/route'
 import { GET as updateGet } from '@/app/api/updates/[product]/[file]/route'
+import { ChecksumToggle } from '@/components/ProductDetailClient'
 import {
   __resetReleasesCacheForTesting,
   compareVersions,
@@ -398,5 +401,108 @@ describe('GitHub Releases downloads & auto-update routes', () => {
     expect(isAllowedUpdateFile('App-Setup-1.0.0.exe.blockmap')).toBe(true)
     expect(isAllowedUpdateFile('App-Setup-1.0.0.exe')).toBe(true)
     expect(isAllowedUpdateFile('notes.txt')).toBe(false)
+  })
+
+  it('7. Labels Windows/macOS downloads properly, hides macOS .zip when .dmg exists, keeps .zip for auto-updater, and hides SHA-256 behind toggle', async () => {
+    process.env.MIN_VERSION_STOCKBILL = '1.0.0'
+    const checksum = 'b'.repeat(64)
+
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === 'https://api.github.com/repos/modulifyr-lab/StockBill/releases?per_page=30') {
+        return new Response(
+          JSON.stringify([
+            {
+              tag_name: 'v1.0.0',
+              draft: false,
+              prerelease: false,
+              published_at: '2026-12-25T00:00:00Z',
+              // Deliberately scrambled order to verify installer comes first
+              assets: [
+                { id: 1, name: 'app-1.0.0-arm64.zip', size: 80_000_000, digest: `sha256:${checksum}`, state: 'uploaded' },
+                { id: 2, name: 'app-1.0.0-portable.exe', size: 70_000_000, digest: `sha256:${checksum}`, state: 'uploaded' },
+                { id: 3, name: 'app-1.0.0-arm64.dmg', size: 85_000_000, digest: `sha256:${checksum}`, state: 'uploaded' },
+                { id: 4, name: 'app-Setup-1.0.0.exe', size: 72_000_000, digest: `sha256:${checksum}`, state: 'uploaded' },
+              ],
+            },
+          ]),
+          { status: 200 }
+        )
+      }
+      if (url === 'https://api.github.com/repos/modulifyr-lab/The-Planning-Bord/releases?per_page=30') {
+        // Release with macOS .zip and NO .dmg should still be labelled macOS (Apple Silicon), never Windows
+        return new Response(
+          JSON.stringify([
+            {
+              tag_name: 'v2.0.0',
+              draft: false,
+              prerelease: false,
+              published_at: '2026-12-25T00:00:00Z',
+              assets: [
+                { id: 10, name: 'app-1.0.0-arm64.zip', size: 80_000_000, state: 'uploaded' },
+              ],
+            },
+          ]),
+          { status: 200 }
+        )
+      }
+      if (url === 'https://api.github.com/repos/modulifyr-lab/StockBill/releases/assets/1') {
+        return new Response(null, {
+          status: 302,
+          headers: { location: `${TEMP_SIGNED_URL}&asset=1` },
+        })
+      }
+      return new Response('Not found', { status: 404 })
+    })
+
+    const res = await releasesGet()
+    expect(res.status).toBe(200)
+    const json = (await res.json()) as {
+      products: Record<
+        string,
+        { artifacts: Array<{ fileName: string; os: string; arch?: string; sha256?: string }> } | undefined
+      >
+    }
+
+    // StockBill has .dmg, so app-1.0.0-arm64.zip is hidden from download list and installer comes first
+    const sbArtifacts = json.products.stockbill?.artifacts ?? []
+    expect(sbArtifacts.map((a) => ({ fileName: a.fileName, os: a.os, arch: a.arch }))).toEqual([
+      { fileName: 'app-Setup-1.0.0.exe', os: 'Windows installer (recommended)', arch: undefined },
+      { fileName: 'app-1.0.0-portable.exe', os: 'Windows portable (no install)', arch: undefined },
+      { fileName: 'app-1.0.0-arm64.dmg', os: 'macOS (Apple Silicon)', arch: undefined },
+    ])
+
+    // Without a .dmg, macOS .zip is labelled macOS (Apple Silicon), never Windows
+    const pbArtifacts = json.products['planning-bord']?.artifacts ?? []
+    expect(pbArtifacts.map((a) => ({ fileName: a.fileName, os: a.os, arch: a.arch }))).toEqual([
+      { fileName: 'app-1.0.0-arm64.zip', os: 'macOS (Apple Silicon)', arch: undefined },
+    ])
+
+    // macOS .zip is NOT offered via public download route when .dmg exists
+    const zipDownloadRes = await downloadGet(
+      new NextRequest('http://localhost/api/downloads/stockbill/v1.0.0/app-1.0.0-arm64.zip'),
+      {
+        params: Promise.resolve({
+          product: 'stockbill',
+          tag: 'v1.0.0',
+          file: 'app-1.0.0-arm64.zip',
+        }),
+      }
+    )
+    expect(zipDownloadRes.status).toBe(404)
+
+    // macOS .zip IS still served to the auto-updater
+    const zipUpdateRes = await updateGet(
+      new NextRequest('http://localhost/api/updates/stockbill/app-1.0.0-arm64.zip'),
+      { params: Promise.resolve({ product: 'stockbill', file: 'app-1.0.0-arm64.zip' }) }
+    )
+    expect(zipUpdateRes.status).toBe(302)
+    expect(zipUpdateRes.headers.get('location')).toBe(`${TEMP_SIGNED_URL}&asset=1`)
+
+    // SHA-256 is hidden behind a "Show checksum" toggle by default
+    const toggleHtml = renderToStaticMarkup(React.createElement(ChecksumToggle, { sha256: checksum }))
+    expect(toggleHtml).toContain('Show checksum')
+    expect(toggleHtml).toContain('aria-expanded="false"')
+    expect(toggleHtml).not.toContain(checksum)
   })
 })
