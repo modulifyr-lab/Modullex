@@ -36,6 +36,10 @@ export interface Product {
   platformSummary: string
   previewImage: string
   galleryImages: ProductScreenshot[]
+  video?: {
+    src: string
+    poster: string
+  }
   highlights: {
     title: string
     description: string

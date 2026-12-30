@@ -48,7 +48,8 @@ npm start
 
 - Edit `lib/data.ts` to update release version constants, product modules, pricing (`NPR` / `USD`), installer links, and FAQs.
 - Place application PNG screenshots in:
-  - `/public/screenshots/the-planning-bord/` (`dashboard.png`, `inventory.png`, `invoices.png`, `projects.png`, `crm.png`)
+  - `/public/screenshots/the-planning-bord/` (`dashboard.png`, `inventory.png`, `purchase-orders.png`, `ledger.png`, `gantt.png`, `crm.png`)
+- Product videos and posters go in `/public/videos/`; reference them with `video` in `lib/data.ts`.
   - `/public/screenshots/stockbill/` (`dashboard.png`, `sales.png`, `inventory.png`, `suppliers.png`, `reports.png`)
 
 ---
