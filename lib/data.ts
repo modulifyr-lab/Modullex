@@ -39,8 +39,37 @@ export const PRODUCTS: Product[] = [
     billingModel: 'subscription',
     platforms: ['Windows'],
     platformSummary: planningBordSummary,
-    previewImage: '',
-    galleryImages: [],
+    previewImage: '/screenshots/the-planning-bord/dashboard.png',
+    galleryImages: [
+      {
+        label: 'Owner Dashboard & Stock Alerts',
+        src: '/screenshots/the-planning-bord/dashboard.png',
+      },
+      {
+        label: 'Inventory, BOM & Stock Value',
+        src: '/screenshots/the-planning-bord/inventory.png',
+      },
+      {
+        label: 'Purchase Orders & Stock Receiving',
+        src: '/screenshots/the-planning-bord/purchase-orders.png',
+      },
+      {
+        label: 'General Ledger & Chart of Accounts',
+        src: '/screenshots/the-planning-bord/ledger.png',
+      },
+      {
+        label: 'Project Timelines & Dependencies',
+        src: '/screenshots/the-planning-bord/gantt.png',
+      },
+      {
+        label: 'CRM Deal Pipeline',
+        src: '/screenshots/the-planning-bord/crm.png',
+      },
+    ],
+    video: {
+      src: '/videos/planning-bord.mp4',
+      poster: '/videos/planning-bord-poster.jpg',
+    },
     trialNote: TRIAL_EXPLANATION,
     highlights: [
       {
@@ -163,6 +192,10 @@ export const PRODUCTS: Product[] = [
         src: '/screenshots/stockbill/reports.png',
       },
     ],
+    video: {
+      src: '/videos/stockbill.mp4',
+      poster: '/videos/stockbill-poster.jpg',
+    },
     trialNote: TRIAL_EXPLANATION,
     highlights: [
       {

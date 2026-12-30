@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Download, Maximize2, ChevronLeft, ChevronRight, X, ShieldCheck } from 'lucide-react'
+import { Download, Maximize2, ChevronLeft, ChevronRight, X, ShieldCheck, Play } from 'lucide-react'
 import type { NprGatewayConfig, TaxConfig } from '@/lib/config'
 import {
   computeExpectedPrice,
@@ -87,6 +87,7 @@ export default function ProductDetailClient({
   const plans = getPlansForProduct(product.slug)
 
   const [galleryIndex, setGalleryIndex] = useState(0)
+  const [videoSelected, setVideoSelected] = useState(Boolean(product.video))
   const [failedSrcs, setFailedSrcs] = useState<string[]>([])
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<DetailTab>('overview')
@@ -194,6 +195,8 @@ export default function ProductDetailClient({
   )
   const safeIndex = galleryIndex < availableGallery.length ? galleryIndex : 0
   const activeGallery = availableGallery[safeIndex] ?? null
+  const showVideo = Boolean(product.video) && videoSelected
+  const thumbCount = availableGallery.length + (product.video ? 1 : 0)
 
   useEffect(() => {
     if (!lightboxOpen) return
@@ -277,13 +280,25 @@ export default function ProductDetailClient({
 
             {/* Screenshot Gallery + Lightbox Trigger */}
             <div className="gallery-main gallery-main--interactive">
-              <ProductPreview
-                src={activeGallery?.src}
-                alt={activeGallery ? `${product.name} — ${activeGallery.label}` : product.name}
-                title={activeGallery?.label ?? product.name}
-                onLoadError={activeGallery ? () => markFailed(activeGallery.src) : undefined}
-              />
-              {activeGallery && (
+              {showVideo && product.video ? (
+                <video
+                  className="preview-video"
+                  src={product.video.src}
+                  poster={product.video.poster}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label={`${product.name} promo video`}
+                />
+              ) : (
+                <ProductPreview
+                  src={activeGallery?.src}
+                  alt={activeGallery ? `${product.name} — ${activeGallery.label}` : product.name}
+                  title={activeGallery?.label ?? product.name}
+                  onLoadError={activeGallery ? () => markFailed(activeGallery.src) : undefined}
+                />
+              )}
+              {!showVideo && activeGallery && (
                 <button
                   type="button"
                   className="gallery-zoom-btn"
@@ -296,14 +311,32 @@ export default function ProductDetailClient({
               )}
             </div>
 
-            {availableGallery.length > 1 && (
+            {thumbCount > 1 && (
               <div className="gallery-thumbs">
+                {product.video && (
+                  <button
+                    type="button"
+                    className={`gallery-thumb${showVideo ? ' gallery-thumb--active' : ''}`}
+                    onClick={() => setVideoSelected(true)}
+                    aria-pressed={showVideo}
+                  >
+                    <div className="gallery-thumb-frame gallery-thumb-frame--video">
+                      <ProductPreview src={product.video.poster} alt="" title="Video" />
+                      <Play size={20} className="gallery-thumb-play" aria-hidden="true" />
+                    </div>
+                    <span className="gallery-thumb-label">Watch the video</span>
+                  </button>
+                )}
                 {availableGallery.map((img, idx) => (
                   <button
                     key={img.src}
                     type="button"
-                    className={`gallery-thumb${safeIndex === idx ? ' gallery-thumb--active' : ''}`}
-                    onClick={() => setGalleryIndex(idx)}
+                    className={`gallery-thumb${!showVideo && safeIndex === idx ? ' gallery-thumb--active' : ''}`}
+                    onClick={() => {
+                      setGalleryIndex(idx)
+                      setVideoSelected(false)
+                    }}
+                    aria-pressed={!showVideo && safeIndex === idx}
                   >
                     <div className="gallery-thumb-frame">
                       <ProductPreview
