@@ -192,6 +192,10 @@ export const PRODUCTS: Product[] = [
         src: '/screenshots/stockbill/reports.png',
       },
     ],
+    video: {
+      src: '/videos/stockbill.mp4',
+      poster: '/videos/stockbill-poster.jpg',
+    },
     trialNote: TRIAL_EXPLANATION,
     highlights: [
       {
